@@ -1,0 +1,11 @@
+// Paramètres publics du client OAuth 2 de Photophore. Ne jamais ajouter de secret.
+export const moodleConfig = Object.freeze({
+  // Après création du client Moodle, renseigner ici son Client ID pour tous les navigateurs.
+  // Si cette valeur reste vide, il peut être renseigné dans l'interface, sur chaque navigateur.
+  clientId: "",
+  authorize: "https://enseignement.techno-melh.xyz/oauth2/authorize",
+  token: "https://enseignement.techno-melh.xyz/oauth2/token",
+  profiles: "https://enseignement.techno-melh.xyz/api/rest/v2/local_appaccess/profiles/photophore",
+  redirectUri: "https://techno-melh-xyz.github.io/photophore/",
+  scope: "local_appaccess:profiles"
+});

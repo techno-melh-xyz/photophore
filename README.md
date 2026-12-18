@@ -8,7 +8,10 @@ GitHub Pages ne sert que des fichiers statiques : tout le calcul se fait chez le
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | la page, le formulaire et le code JavaScript |
+| `index.html` | la page, le formulaire et le code JavaScript du générateur |
+| `material-profiles.js` | gestion des profils et connexion OAuth 2 Moodle |
+| `material-profile-core.js` | validation et application des réglages de matériau |
+| `moodle-config.js` | paramètres publics du client OAuth 2 Moodle |
 | `boxes.zip` | le code Python de Boxes (cœur + générateur ABox) |
 | `LICENSE.txt` | licence GPL v3 de Boxes.py |
 | `construire_zip.py` | script pour régénérer `boxes.zip` depuis le dépôt officiel |
@@ -28,6 +31,32 @@ Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger 
 
 Le formulaire produit quatre parois pleines et un fond. Il ne propose plus d’import de motifs.
 Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les rectangles de fond détectés autour des motifs.
+
+## Profils de matériaux
+
+La section **Profil de matériau** propose deux modèles de départ : Isorel 3 mm et PMMA 3 mm.
+Ils reprennent les réglages historiques (dont 0,1 mm de compensation et 0,1 mm d'agrandissement des ouvertures)
+et ne constituent pas des réglages calibrés pour ces matériaux : ajustez-les après vos essais d'assemblage.
+
+1. Sélectionnez un modèle, puis ajustez l'épaisseur, la compensation, le style des doigts et les réglages avancés.
+2. Connectez-vous à Moodle, donnez un nom aux réglages et cliquez sur **Créer**.
+3. Sélectionnez un profil enregistré pour appliquer ses valeurs. **Mettre à jour** remplace les réglages du profil sélectionné, **Supprimer** le retire de Moodle.
+4. Cliquez sur **Générer** après avoir changé de profil. Dimensions, mode intérieur/extérieur et empilage restent indépendants du matériau.
+
+Les profils Moodle sont personnels et accessibles depuis un autre ordinateur après connexion au même compte.
+Le générateur et les modèles restent publics et utilisables sans authentification. Aucun réglage personnel ni jeton OAuth n'est conservé de façon permanente dans le navigateur.
+Le Client ID public peut être mémorisé localement tant qu'il n'est pas renseigné dans le dépôt. Après un rechargement, il faut reconnecter les profils (la session Moodle peut encore être ouverte).
+
+### Configuration de Moodle (5.3)
+
+- Installer la mise à jour `local_appaccess` **0.3.0-alpha** sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
+- Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser le scope `local_appaccess:profiles`. Ne pas utiliser le client de Gestion de classe.
+- Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.
+- Les URL OAuth et API de `moodle-config.js` sont celles utilisées par la plateforme techno-melh ; vérifier les URL réelles affichées par le plugin, notamment si le routeur utilise `r.php`.
+- Renseigner le Client ID public dans `moodle-config.js` pour tous les ordinateurs, ou saisir ce même ID dans **Configuration Moodle** de l'application sur chaque navigateur. Aucun secret client dans GitHub.
+- Tester la lecture, création, modification et suppression ainsi que l'isolation des profils entre deux utilisateurs.
+
+Tests unitaires JavaScript : `node --test tests/*.test.mjs` (Node.js récent). L'installation réelle Moodle doit encore être validée.
 
 ## Mise en ligne
 

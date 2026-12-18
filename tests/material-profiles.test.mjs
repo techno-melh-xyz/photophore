@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { FIELDS, PRESETS, readSettings, applySettings, validateSettings, validateName, validateListing } from "../material-profile-core.js";
+
+const initial = PRESETS[0].settings;
+function mockForm() {
+  const values = Object.fromEntries([...FIELDS, "x", "y", "h", "outside", "ph_empilable"].map(key => {
+    const value = initial[key] ?? "200";
+    return [key, { value: String(value), get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); } }];
+  }));
+  return { elements: { namedItem: field => values[field] }, values };
+}
+test("les modèles sont à 3 mm et reprennent les réglages historiques", () => {
+  assert.deepEqual(PRESETS.map(p => p.name), ["Isorel 3 mm", "PMMA 3 mm"]);
+  assert.deepEqual(PRESETS[0].settings, PRESETS[1].settings);
+  assert.equal(PRESETS[0].settings.thickness, 3);
+  assert.equal(PRESETS[0].settings.decalage_ouvertures, 0.1);
+});
+test("un profil n'affecte jamais les dimensions ou l'empilage", () => {
+  const form = mockForm();
+  const updated = { ...initial, thickness: 4, burn: 0.2, decalage_ouvertures: 0.3, FingerJoint_style: "springs" };
+  applySettings(form, updated);
+  assert.deepEqual(readSettings(form), updated);
+  for (const field of ["x", "y", "h", "outside", "ph_empilable"]) assert.equal(form.values[field].value, "200");
+});
+test("les valeurs invalide ou champs inconnus sont refusés", () => {
+  for (const bad of [{ thickness: NaN }, { burn: -1 }, { decalage_ouvertures: 0.15 }, { FingerJoint_style: "barbs" }, { thickness: "3" }, { x: 100 }]) {
+    assert.throws(() => validateSettings({ ...initial, ...bad }));
+  }
+  assert.throws(() => validateName("<script>"));
+  assert.equal(validateName(" PMMA 3 mm "), "PMMA 3 mm");
+});
+test("validation de la liste de profils du serveur", () => {
+  const profile = { id: 1, revision: 1, name: "Isorel 3 mm", settings: initial };
+  assert.deepEqual(validateListing({ profiles: [profile], selected: 1 }), { profiles: [profile], selected: 1 });
+  assert.throws(() => validateListing({ profiles: [profile, profile], selected: 1 }));
+  assert.throws(() => validateListing({ profiles: [profile], selected: 99 }));
+  assert.throws(() => validateListing({ profiles: [{ ...profile, revision: 0 }], selected: 1 }));
+});

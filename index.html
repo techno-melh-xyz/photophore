@@ -39,7 +39,7 @@
   label span.nom { display: block; margin-bottom: 3px; }
   label small { color: var(--discret); font-weight: normal; }
   #aide-ouvertures { color: var(--discret); font-size: .82rem; margin: -5px 0 12px; }
-  input[type=number], select {
+  input[type=number], input[type=text], select {
     width: 100%; padding: 7px 9px; font: inherit; color: inherit;
     background: var(--fond); border: 1px solid var(--bord); border-radius: 6px;
   }
@@ -58,7 +58,13 @@
   button.secondaire { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; }
   #statut { color: var(--discret); font-size: .9rem; margin: 0 0 12px; min-height: 1.4em; }
-  #statut.erreur { color: var(--erreur); white-space: pre-wrap; }
+  #statut.erreur, #profil-statut.erreur { color: var(--erreur); white-space: pre-wrap; }
+  .profils { border: 1px solid var(--bord); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+  .profils .actions { gap: 6px; margin-bottom: 8px; }
+  .profils button { font-size: .85rem; padding: 6px 10px; }
+  #profil-statut, .profil-aide { color: var(--discret); font-size: .83rem; margin: 8px 0 0; overflow-wrap: anywhere; }
+  #config-moodle { margin-top: 10px; font-size: .85rem; }
+  [hidden] { display: none !important; }
   #apercu {
     background: #fff; border: 1px solid var(--bord); border-radius: 8px;
     min-height: 260px; display: flex; align-items: center; justify-content: center; overflow: auto;
@@ -97,6 +103,35 @@
         <span>Dimensions extérieures (sinon : intérieures)</span></label>
 
       <h2>Matériau</h2>
+      <section class="profils" aria-label="Profils de matériaux">
+        <label><span class="nom">Profil de matériau</span>
+          <select id="profil-materiau" aria-describedby="profil-statut">
+            <option value="">Réglages manuels</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="button" class="secondaire" id="profil-connexion">Connexion Moodle</button>
+          <button type="button" class="secondaire" id="profil-deconnexion" hidden>Déconnexion</button>
+          <button type="button" class="secondaire" id="profil-actualiser" hidden>Actualiser</button>
+        </div>
+        <label><span class="nom">Nom du profil à enregistrer</span>
+          <input type="text" id="nom-profil" maxlength="80" placeholder="Ex. Isorel 3 mm – xTool">
+        </label>
+        <div class="actions">
+          <button type="button" id="profil-creer" disabled>Créer</button>
+          <button type="button" id="profil-modifier" class="secondaire" disabled>Mettre à jour</button>
+          <button type="button" id="profil-supprimer" class="secondaire" disabled>Supprimer</button>
+          <button type="button" id="profil-nouveau" class="secondaire">Nouveau nom</button>
+        </div>
+        <p id="profil-statut" role="status" aria-live="polite">Connectez-vous à Moodle pour retrouver vos profils sur un autre ordinateur.</p>
+        <details id="config-moodle">
+          <summary>Configuration Moodle</summary>
+          <label><span class="nom">Client ID OAuth 2 public de Photophore</span>
+            <input type="text" id="moodle-client-id" maxlength="255" spellcheck="false" autocomplete="off">
+          </label>
+          <p class="profil-aide">À renseigner une fois dans ce navigateur si le Client ID n’est pas encore configuré dans l’application. Ne saisissez jamais le secret du client.</p>
+        </details>
+      </section>
       <div class="deux">
         <label><span class="nom">Épaisseur <small>(mm)</small></span>
           <input type="number" name="thickness" value="3" min="0.1" step="any" required></label>
@@ -289,6 +324,14 @@ function afficher(svg) {
 }
 
 formulaire.addEventListener("submit", e => { e.preventDefault(); lancerGeneration(); });
+formulaire.addEventListener("profil-applique", () => {
+  if (urlSvg) URL.revokeObjectURL(urlSvg);
+  urlSvg = null;
+  boutonTelecharger.disabled = true;
+  apercu.innerHTML = '<div class="vide">Réglages modifiés. Cliquez sur Générer.</div>';
+  infos.textContent = "";
+  if (generer) message("Réglages modifiés. Cliquez sur « Générer ».");
+});
 document.getElementById("bouton-reinit").addEventListener("click", () => {
   formulaire.reset();
 });
@@ -304,5 +347,6 @@ boutonTelecharger.addEventListener("click", () => {
 
 demarrer();
 </script>
+<script type="module" src="material-profiles.js"></script>
 </body>
 </html>
