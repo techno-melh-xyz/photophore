@@ -5,7 +5,9 @@ export const moodleConfig = Object.freeze({
   clientId: "f53f1abd73521c7895ed8c509f7913b3",
   authorize: "https://enseignement.techno-melh.xyz/oauth2/authorize",
   token: "https://enseignement.techno-melh.xyz/oauth2/token",
+  check: "https://enseignement.techno-melh.xyz/api/rest/v2/local_appaccess/check/photophore",
   profiles: "https://enseignement.techno-melh.xyz/api/rest/v2/local_appaccess/profiles/photophore",
   redirectUri: "https://techno-melh-xyz.github.io/photophore/",
-  scope: "local_appaccess:profiles"
+  scope: "local_appaccess:check local_appaccess:profiles",
+  app: "photophore"
 });

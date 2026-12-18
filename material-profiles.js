@@ -1,4 +1,4 @@
-import { moodleConfig as config } from "./moodle-config.js";
+import { moodleConfig as config } from "./moodle-config.js?v=20261218-2";
 import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing } from "./material-profile-core.js";
 
 const $ = id => document.getElementById(id);
@@ -18,13 +18,22 @@ if (config.clientId) $("config-moodle").hidden = true;
 else if (!clientId) $("config-moodle").open = false;
 
 let token = null, expires = 0, profiles = [], busy = false;
+let verified = false, profilesReady = false;
 let selectedRecord = null;
 
 function note(message, error = false) {
   $("profil-statut").textContent = message;
   $("profil-statut").classList.toggle("erreur", error);
 }
-function connected() { return !!token && Date.now() < expires; }
+function validToken() { return !!token && Date.now() < expires; }
+function connected() { return verified && validToken(); }
+function sessionKey() { return "photophore:oauth:" + clientId; }
+function clearSession() {
+  try { sessionStorage.removeItem(sessionKey()); } catch {}
+}
+function rememberSession() {
+  try { sessionStorage.setItem(sessionKey(), JSON.stringify({ token, expires, scope: config.scope })); } catch {}
+}
 function updateControls() {
   const online = connected();
   $("profil-connexion").hidden = online;
@@ -33,9 +42,9 @@ function updateControls() {
   $("profil-deconnexion").disabled = busy;
   $("profil-actualiser").hidden = !online;
   $("profil-actualiser").disabled = busy;
-  $("profil-creer").disabled = !online || busy;
-  $("profil-modifier").disabled = !online || busy || !selectedRecord;
-  $("profil-supprimer").disabled = !online || busy || !selectedRecord;
+  $("profil-creer").disabled = !online || !profilesReady || busy;
+  $("profil-modifier").disabled = !online || !profilesReady || busy || !selectedRecord;
+  $("profil-supprimer").disabled = !online || !profilesReady || busy || !selectedRecord;
   select.disabled = busy;
   name.disabled = busy;
   clientInput.disabled = busy || online;
@@ -80,15 +89,21 @@ function choose() {
   }
   updateControls();
 }
-function clearConnection() {
-  token = null;
-  expires = 0;
+function clearProfiles() {
+  profilesReady = false;
   profiles = [];
   if (select.value.startsWith("saved:")) {
     select.value = "";
     name.value = "";
   }
   renderList();
+}
+function clearConnection() {
+  clearSession();
+  token = null;
+  expires = 0;
+  verified = false;
+  clearProfiles();
 }
 function b64(bytes) {
   return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -110,11 +125,11 @@ function restore(draft) {
   }
   form.dispatchEvent(new Event("profil-applique"));
 }
-async function request(url, options = {}) {
+async function request(url, options = {}, stage = "Moodle") {
   try {
     return await fetch(url, { ...options, credentials: "omit", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000) });
   } catch {
-    throw Error("Communication impossible avec Moodle. Vérifiez le réseau, les URL du routeur et CORS.");
+    throw Error(stage + " : communication impossible avec Moodle. Vérifiez le réseau, les URL du routeur et CORS.");
   }
 }
 async function login() {
@@ -126,10 +141,11 @@ async function login() {
   if (!config.clientId) {
     try { localStorage.setItem(currentKey, clientId); } catch {}
   }
+  clearSession();
   const verifier = random(), state = random();
   const challenge = b64(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   sessionStorage.setItem(pendingKey, JSON.stringify({
-    verifier, state, created: Date.now(), clientId, draft: snapshot(), profileName: name.value,
+    verifier, state, scope: config.scope, created: Date.now(), clientId, draft: snapshot(), profileName: name.value,
     selection: select.value.startsWith("preset:") ? select.value : ""
   }));
   const url = new URL(config.authorize);
@@ -139,10 +155,61 @@ async function login() {
   });
   location.assign(url);
 }
+async function verifyAccess() {
+  if (!validToken()) {
+    clearConnection();
+    throw Error("Session Moodle expirée. Reconnectez-vous.");
+  }
+  note("Vérification des droits Moodle…");
+  try {
+    const response = await request(config.check, {
+      headers: { Accept: "application/json", Authorization: "Bearer " + token }
+    }, "Vérification des droits");
+    if (response.status === 401) {
+      let reason;
+      try { reason = (await response.json()).reason; } catch {}
+      const diagnoses = {
+        authorization_header_missing: "En-tête Authorization absent (vérifiez CGIPassAuth On sur Apache).",
+        oauth_user_missing: "Moodle n’a pas reconnu l’utilisateur OAuth.",
+        oauth_client_missing: "Moodle n’a pas reconnu le client OAuth.",
+        oauth_user_mismatch: "Le compte Moodle ne correspond pas à l’utilisateur du jeton."
+      };
+      throw Error("Vérification des droits : HTTP 401. " + (diagnoses[reason] || "Session non reconnue ou expirée.") + " Reconnectez-vous.");
+    }
+    if (response.status === 403) {
+      throw Error("Vérification des droits : HTTP 403. Vérifiez que le scope local_appaccess:check est autorisé, que l’application photophore est active dans le gestionnaire, que son Client ID correspond et que votre compte ou rôle est autorisé.");
+    }
+    if (!response.ok) throw Error("Vérification des droits Moodle impossible (HTTP " + response.status + ").");
+    const result = await response.json();
+    if (!validToken() || result.allowed !== true || result.app !== config.app) {
+      throw Error("Moodle n’a pas confirmé votre droit d’accès à Photophore.");
+    }
+    verified = true;
+    rememberSession();
+    updateControls();
+  } catch (error) {
+    clearConnection();
+    throw error;
+  }
+}
+async function resume() {
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(sessionKey()) || "null"); } catch {}
+  if (!saved || typeof saved.token !== "string" || !saved.token ||
+      !Number.isFinite(saved.expires) || saved.expires <= Date.now() || saved.scope !== config.scope) {
+    clearSession();
+    return;
+  }
+  token = saved.token;
+  expires = saved.expires;
+  await refresh();
+}
 async function callback() {
   const url = new URL(location.href);
-  if (!url.searchParams.has("code") && !url.searchParams.has("error")) return;
+  if (!url.searchParams.has("code") && !url.searchParams.has("error")) return resume();
+  clearSession();
   const code = url.searchParams.get("code"), state = url.searchParams.get("state");
+  const oauthError = url.searchParams.get("error");
   const raw = sessionStorage.getItem(pendingKey);
   sessionStorage.removeItem(pendingKey);
   for (const key of ["code", "state", "error", "error_description", "error_uri"]) url.searchParams.delete(key);
@@ -151,22 +218,28 @@ async function callback() {
   if (!pending || state !== pending.state || !Number.isFinite(pending.created) ||
       Date.now() < pending.created || Date.now() - pending.created > 600000 ||
       !/^[A-Za-z0-9._~:-]{1,255}$/.test(pending.clientId) ||
-      (config.clientId && pending.clientId !== config.clientId)) {
+      (config.clientId && pending.clientId !== config.clientId) || pending.scope !== config.scope) {
     throw Error("Retour OAuth invalide ou expiré. Reconnectez-vous.");
   }
   restore(pending.draft);
   name.value = typeof pending.profileName === "string" ? pending.profileName : "";
   renderList(pending.selection);
-  if (!code) throw Error("Connexion Moodle annulée.");
+  if (!code) {
+    if (oauthError === "invalid_scope") {
+      throw Error("Moodle a refusé les permissions OAuth. Autorisez local_appaccess:check et local_appaccess:profiles dans le client Photophore, puis reconnectez-vous.");
+    }
+    throw Error("Connexion Moodle annulée ou refusée.");
+  }
   clientId = pending.clientId;
   clientInput.value = clientId;
+  note("Vérification de votre connexion Moodle…");
   const response = await request(config.token, {
     method: "POST",
     body: new URLSearchParams({
       grant_type: "authorization_code", client_id: clientId, redirect_uri: config.redirectUri,
       code, code_verifier: pending.verifier
     })
-  });
+  }, "Échange OAuth");
   if (!response.ok) throw Error("Échange OAuth impossible (HTTP " + response.status + ").");
   const data = await response.json();
   if (typeof data.access_token !== "string" || !data.access_token ||
@@ -176,8 +249,9 @@ async function callback() {
   }
   token = data.access_token;
   expires = Date.now() + Number(data.expires_in) * 1000;
-  // Le jeton reste en mémoire : aucun secret ni jeton persistant dans le navigateur.
-  try { await refresh(); } catch (error) { clearConnection(); throw error; }
+  // Comme Gestion de classe, vérifier d’abord les droits et conserver le jeton
+  // temporaire dans sessionStorage uniquement après vérification réussie.
+  await refresh();
 }
 async function exchange(payload) {
   if (!connected()) {
@@ -191,10 +265,17 @@ async function exchange(payload) {
     options.method = "POST";
     options.body = JSON.stringify(payload);
   }
-  const response = await request(config.profiles, options);
-  if (response.status === 401 || response.status === 403) {
+  const response = await request(config.profiles, options, "API des profils");
+  if (response.status === 401) {
     clearConnection();
-    throw Error("Session expirée ou accès refusé. Vérifiez le client et le scope local_appaccess:profiles.");
+    throw Error("API des profils : HTTP 401. Session OAuth non reconnue ou expirée. Reconnectez-vous.");
+  }
+  if (response.status === 403) {
+    clearProfiles();
+    // Une révocation des droits peut aussi expliquer le 403. Recontrôler le
+    // compte via la même route que Gestion de classe avant le diagnostic du scope.
+    await verifyAccess();
+    throw Error("Accès Moodle confirmé, mais API des profils refusée (HTTP 403). Vérifiez local_appaccess:profiles dans le client OAuth 2 Photophore, purgez les caches si nécessaire, puis déconnectez-vous et reconnectez-vous.");
   }
   if (!response.ok) {
     let code;
@@ -216,8 +297,13 @@ async function exchange(payload) {
 }
 async function refresh() {
   const previous = selectedRecord;
-  const result = await exchange();
+  profilesReady = false;
+  await verifyAccess();
+  let result;
+  try { result = await exchange(); }
+  catch (error) { clearProfiles(); throw error; }
   profiles = result.profiles;
+  profilesReady = true;
   const current = previous && profiles.find(p => p.id === previous.id);
   // Ne pas rattacher les réglages en cours à une version distante modifiée.
   if (previous && (!current || current.revision !== previous.revision)) {
@@ -229,6 +315,7 @@ async function refresh() {
   }
 }
 async function save(action) {
+  if (!profilesReady) throw Error("Actualisez vos profils Moodle avant de les modifier.");
   const payload = { action, name: validateName(name.value), settings: readSettings(form) };
   if (action === "update") {
     if (!selectedRecord) throw Error("Sélectionnez un profil Moodle.");
@@ -242,6 +329,7 @@ async function save(action) {
   note("Profil « " + selectedRecord.name + " » enregistré dans Moodle.");
 }
 async function remove() {
+  if (!profilesReady) throw Error("Actualisez vos profils Moodle avant de les supprimer.");
   if (!selectedRecord || !confirm("Supprimer le profil « " + selectedRecord.name + " » de Moodle ?")) return;
   const result = await exchange({ action: "delete", id: selectedRecord.id, revision: selectedRecord.revision });
   profiles = result.profiles;
@@ -280,7 +368,7 @@ form.addEventListener("reset", () => {
 renderList();
 run(callback);
 setInterval(() => {
-  if (!busy && token && !connected()) {
+  if (!busy && token && !validToken()) {
     clearConnection();
     note("Session Moodle expirée. Reconnectez-vous pour retrouver vos profils.");
   }

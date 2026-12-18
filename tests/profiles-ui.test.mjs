@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PRESETS } from "../material-profile-core.js";
+import {moodleConfig as config} from "../moodle-config.js";
+const testClientId = config.clientId || "mock-public-id";
+const tokenKey = "photophore:oauth:" + testClientId;
 
 // Minimal DOM and transport doubles. Real browser / Moodle testing remains necessary.
 class Element {
@@ -49,20 +52,28 @@ async function settle(condition) {
   for (let i=0; i<100 && !condition(); i++) await new Promise(resolve => setImmediate(resolve));
   assert.ok(condition(), "async action must settle");
 }
-test("flux UI avec serveur Moodle simulé : modèles, PKCE, CRUD, déconnexion", async () => {
+test("flux UI simulé : PKCE, contrôle des droits, reprise de session, profils et refus distincts", async () => {
   const realInterval = globalThis.setInterval;
   globalThis.setInterval = () => 0;
   const records = [];
-  let nextId = 1, generation = 0;
+  let nextId = 1, generation = 0, checkStatus = 200, profilesStatus = 200;
+  const requests = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
+    requests.push(url);
     if (url.endsWith("/oauth2/token")) {
-      assert.equal(options.body.get("client_id"), "mock-public-id");
+      assert.equal(options.body.get("client_id"), testClientId);
       assert.ok(options.body.get("code_verifier"));
       return Response.json({ access_token: "mock", token_type: "Bearer", expires_in: 3600 });
     }
-    assert.ok(url.endsWith("/profiles/photophore"));
     assert.equal(options.headers.Authorization, "Bearer mock");
+    if (url.endsWith("/check/photophore")) {
+      if (checkStatus === 401) return Response.json({ allowed:false, reason:"authorization_header_missing" }, {status:401});
+      if (checkStatus === 403) return Response.json({ allowed:false }, {status:403});
+      return Response.json({allowed:true, app:"photophore"});
+    }
+    assert.ok(url.endsWith("/profiles/photophore"));
+    if (profilesStatus === 403) return Response.json({error:"forbidden"}, {status:403});
     let selected = null;
     if (options.method === "POST") {
       const data = JSON.parse(options.body);
@@ -98,11 +109,12 @@ test("flux UI avec serveur Moodle simulé : modèles, PKCE, CRUD, déconnexion",
     ui.fields.FingerJoint_style.value = "springs";
     ui.fields.burn.value = "0.25";
     ui.fields.decalage_ouvertures.value = "0.3";
-    ui.controls["moodle-client-id"].value = "mock-public-id";
+    ui.controls["moodle-client-id"].value = testClientId;
     await ui.controls["profil-connexion"].click();
     const authorize = new URL(ui.nav.href);
     assert.equal(authorize.searchParams.get("code_challenge_method"), "S256");
-    assert.equal(authorize.searchParams.get("scope"), "local_appaccess:profiles");
+    assert.equal(authorize.searchParams.get("scope"), "local_appaccess:check local_appaccess:profiles");
+    assert.equal(authorize.searchParams.get("client_id"), testClientId);
     const callback = baseUrl + "?code=fake&state=" + authorize.searchParams.get("state");
 
     ui = mockDom(callback);
@@ -111,6 +123,9 @@ test("flux UI avec serveur Moodle simulé : modèles, PKCE, CRUD, déconnexion",
     assert.equal(ui.fields.x.value, "145");
     assert.equal(ui.fields.ph_empilable.checked, true);
     assert.equal(ui.fields.burn.value, "0.25");
+    assert.deepEqual(requests, [config.token, config.check, config.profiles]);
+    assert.equal(JSON.parse(sessionStorage.getItem(tokenKey)).token, "mock");
+    assert.equal(JSON.parse(sessionStorage.getItem(tokenKey)).scope, config.scope);
     await ui.controls["profil-creer"].click();
     assert.equal(records.length, 1);
     assert.equal(ui.controls["profil-materiau"].value, "saved:1");
@@ -134,9 +149,53 @@ test("flux UI avec serveur Moodle simulé : modèles, PKCE, CRUD, déconnexion",
     assert.ok(ui.controls["profil-modifier"].disabled);
     ui.controls["profil-materiau"].value = "saved:1";
     ui.controls["profil-materiau"].dispatchEvent(new Event("change"));
+    // Un refus de l'API de profils est distinct d'un refus d'accès à l'application.
+    profilesStatus = 403;
+    await ui.controls["profil-actualiser"].click();
+    assert.match(ui.controls["profil-statut"].textContent, /Accès Moodle confirmé, mais API des profils refusée/);
+    assert.equal(ui.controls["profil-deconnexion"].hidden, false);
+    assert.ok(ui.controls["profil-creer"].disabled);
+    assert.ok(ui.controls["profil-modifier"].disabled);
+    assert.equal(JSON.parse(sessionStorage.getItem(tokenKey)).token, "mock");
+    profilesStatus = 200;
+    await ui.controls["profil-actualiser"].click();
+    assert.equal(ui.controls["profil-creer"].disabled, false);
+    // Recharger la page : même jeton dans le même onglet et vérification renouvelée.
+    const beforeReload = requests.length;
+    ui = mockDom(baseUrl);
+    await import("../material-profiles.js?test=" + (++generation));
+    await settle(()=>!ui.controls["profil-creer"].disabled);
+    assert.deepEqual(requests.slice(beforeReload), [config.check, config.profiles]);
+    ui.controls["profil-materiau"].value = "saved:1";
+    ui.controls["profil-materiau"].dispatchEvent(new Event("change"));
+    assert.equal(ui.fields.burn.value, "0.15");
     await ui.controls["profil-supprimer"].click();
     assert.equal(records.length, 0);
+    // Révocation des droits lors d'une actualisation : pas d'accès à l'API.
+    checkStatus = 403;
+    const beforeDenied = requests.length;
+    await ui.controls["profil-actualiser"].click();
+    assert.deepEqual(requests.slice(beforeDenied), [config.check]);
+    assert.match(ui.controls["profil-statut"].textContent, /Vérification des droits : HTTP 403/);
+    assert.equal(ui.controls["profil-connexion"].hidden, false);
+    assert.ok(ui.controls["profil-creer"].disabled);
+    assert.equal(sessionStorage.getItem(tokenKey), null);
+    // Diagnostic historique du plugin si Apache ne transmet pas Authorization.
+    sessionStorage.setItem(tokenKey, JSON.stringify({token:"mock", expires:Date.now()+60000, scope:config.scope}));
+    checkStatus = 401;
+    ui = mockDom(baseUrl);
+    await import("../material-profiles.js?test=" + (++generation));
+    await settle(()=>!ui.controls["profil-connexion"].disabled);
+    assert.match(ui.controls["profil-statut"].textContent, /HTTP 401.*CGIPassAuth On/);
+    assert.equal(sessionStorage.getItem(tokenKey), null);
+    // Cycle de connexion puis déconnexion explicite : aucun jeton de session restant.
+    sessionStorage.setItem(tokenKey, JSON.stringify({token:"mock", expires:Date.now()+60000, scope:config.scope}));
+    checkStatus = 200;
+    ui = mockDom(baseUrl);
+    await import("../material-profiles.js?test=" + (++generation));
+    await settle(()=>!ui.controls["profil-creer"].disabled);
     ui.controls["profil-deconnexion"].click();
+    assert.equal(sessionStorage.getItem(tokenKey), null);
     assert.ok(ui.controls["profil-creer"].disabled);
     ui.controls["profil-materiau"].value = "preset:pmma";
     ui.controls["profil-materiau"].dispatchEvent(new Event("change"));

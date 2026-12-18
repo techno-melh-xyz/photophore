@@ -44,17 +44,17 @@ et ne constituent pas des réglages calibrés pour ces matériaux : ajustez-les 
 4. Cliquez sur **Générer** après avoir changé de profil. Dimensions, mode intérieur/extérieur et empilage restent indépendants du matériau.
 
 Les profils Moodle sont personnels et accessibles depuis un autre ordinateur après connexion au même compte.
-Le générateur et les modèles restent publics et utilisables sans authentification. Aucun réglage personnel ni jeton OAuth n'est conservé de façon permanente dans le navigateur.
-Le Client ID public peut être mémorisé localement tant qu'il n'est pas renseigné dans le dépôt. Après un rechargement, il faut reconnecter les profils (la session Moodle peut encore être ouverte).
+Le générateur et les modèles restent publics et utilisables sans authentification. Aucun profil personnel n'est enregistré localement. Comme Gestion de classe, le jeton OAuth temporaire est conservé uniquement dans la session de l'onglet (sessionStorage), jamais dans localStorage.
+Le Client ID public peut être mémorisé localement tant qu'il n'est pas renseigné dans le dépôt. Après un rechargement, l'application revérifie les droits et recharge les profils si le jeton de l'onglet est encore valide.
 
 ### Configuration de Moodle (5.3)
 
 - Installer la mise à jour `local_appaccess` **0.3.0-alpha** sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
-- Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser le scope `local_appaccess:profiles`. Ne pas utiliser le client de Gestion de classe.
+- Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
 - Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.
 - Les URL OAuth et API de `moodle-config.js` sont celles utilisées par la plateforme techno-melh ; vérifier les URL réelles affichées par le plugin, notamment si le routeur utilise `r.php`.
 - Renseigner le Client ID public dans `moodle-config.js` pour tous les ordinateurs, ou saisir ce même ID dans **Configuration Moodle** de l'application sur chaque navigateur. Aucun secret client dans GitHub.
-- Tester la lecture, création, modification et suppression ainsi que l'isolation des profils entre deux utilisateurs.
+- Tester la lecture, création, modification et suppression ainsi que l'isolation des profils entre deux utilisateurs. Si la vérification des droits reçoit HTTP 403, contrôler l'identifiant photophore, son état actif, les rôles, le Client ID et le scope check. Si la vérification réussit mais que l'API des profils reçoit HTTP 403, contrôler le scope profiles, purger les caches et se reconnecter pour renouveler le jeton.
 
 Tests unitaires JavaScript : `node --test tests/*.test.mjs` (Node.js récent). L'installation réelle Moodle doit encore être validée.
 
