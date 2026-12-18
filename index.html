@@ -63,6 +63,8 @@
   .profils .actions { gap: 6px; margin-bottom: 8px; }
   .profils button { font-size: .85rem; padding: 6px 10px; }
   #profil-statut, .profil-aide { color: var(--discret); font-size: .83rem; margin: 8px 0 0; overflow-wrap: anywhere; }
+  #depart-admin { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--bord); }
+  #depart-admin button { width: 100%; }
   #config-moodle { margin-top: 10px; font-size: .85rem; }
   [hidden] { display: none !important; }
   #apercu {
@@ -112,7 +114,7 @@
         <div class="actions">
           <button type="button" class="secondaire" id="profil-connexion">Connexion Moodle</button>
           <button type="button" class="secondaire" id="profil-deconnexion" hidden>Déconnexion</button>
-          <button type="button" class="secondaire" id="profil-actualiser" title="Recharger la liste depuis Moodle sans enregistrer les modifications en cours" hidden>Actualiser</button>
+          <button type="button" class="secondaire" id="profil-actualiser" title="Recharger la liste des réglages enregistrés sans modifier les valeurs en cours" hidden>Actualiser</button>
         </div>
         <label><span class="nom">Nom du profil à enregistrer</span>
           <input type="text" id="nom-profil" maxlength="80" placeholder="Ex. Isorel 3 mm – xTool">
@@ -122,6 +124,10 @@
           <button type="button" id="profil-modifier" class="secondaire" disabled>Mettre à jour</button>
           <button type="button" id="profil-supprimer" class="secondaire" disabled>Supprimer</button>
           <button type="button" id="profil-nouveau" class="secondaire">Nouveau nom</button>
+        </div>
+        <div id="depart-admin" hidden>
+          <button type="button" id="depart-enregistrer" aria-describedby="depart-aide" disabled>Enregistrer les réglages de départ</button>
+          <p class="profil-aide" id="depart-aide">Sélectionnez un matériau dans « Réglages de départ » pour le modifier.</p>
         </div>
         <p id="profil-statut" role="status" aria-live="polite">Connectez-vous à Moodle pour retrouver vos profils sur un autre ordinateur.</p>
         <details id="config-moodle">
@@ -357,6 +363,6 @@ boutonTelecharger.addEventListener("click", () => {
 
 demarrer();
 </script>
-<script type="module" src="material-profiles.js?v=20261218-3"></script>
+<script type="module" src="material-profiles.js?v=20261218-4"></script>
 </body>
 </html>

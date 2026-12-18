@@ -52,6 +52,13 @@ export function validateName(name) {
   }
   return clean;
 }
+export function validatePreset(item) {
+  const original = PRESETS.find(p => p.id === item?.id);
+  if (!original || !Number.isSafeInteger(item.revision) || item.revision < 1) {
+    throw Error("Réglage de départ invalide.");
+  }
+  return { ...original, revision: item.revision, settings: validateSettings(item.settings) };
+}
 export function validateListing(data) {
   if (!data || !Array.isArray(data.profiles) || data.profiles.length > 100) throw Error("Réponse Moodle invalide.");
   const ids = new Set();
@@ -64,5 +71,14 @@ export function validateListing(data) {
     return { id: p.id, revision: p.revision, name: validateName(p.name), settings: validateSettings(p.settings) };
   });
   if (data.selected !== null && !ids.has(data.selected)) throw Error("Réponse Moodle invalide.");
-  return { profiles, selected: data.selected };
+  const listing = { profiles, selected: data.selected };
+  // Older plugins only return personal profiles. Never infer administrator rights.
+  if (data.presets !== undefined) {
+    if (!Array.isArray(data.presets) || data.presets.length > PRESETS.length) throw Error("Réglages de départ invalides.");
+    const updates = data.presets.map(validatePreset);
+    if (new Set(updates.map(item => item.id)).size !== updates.length) throw Error("Réglages de départ en double.");
+    listing.presets = PRESETS.map(p => updates.find(item => item.id === p.id) || p);
+    listing.canManagePresets = data.canManagePresets === true;
+  }
+  return listing;
 }

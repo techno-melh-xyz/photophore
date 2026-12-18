@@ -44,3 +44,15 @@ test("validation de la liste de profils du serveur", () => {
   assert.throws(() => validateListing({ profiles: [profile], selected: 99 }));
   assert.throws(() => validateListing({ profiles: [{ ...profile, revision: 0 }], selected: 1 }));
 });
+
+test("seuls les deux matériaux connus et une autorisation explicite sont acceptés", () => {
+  const base = {profiles: [], selected: null};
+  const item = {id:"pmma", revision:1, settings:initial};
+  const listing = validateListing({...base, presets:[item], canManagePresets:"true"});
+  assert.equal(listing.canManagePresets, false);
+  assert.equal(listing.presets[1].name, "PMMA 3 mm");
+  assert.throws(() => validateListing({...base, presets:[item, item]}));
+  for (const invalid of [{id:"bois"}, {revision:0}, {settings:{...initial,x:5}}]) {
+    assert.throws(() => validateListing({...base, presets:[{...item,...invalid}]}));
+  }
+});

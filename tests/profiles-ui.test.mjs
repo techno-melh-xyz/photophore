@@ -26,7 +26,7 @@ function storage() {
 }
 const sessionStorage = storage(), localStorage = storage();
 const baseUrl = "https://techno-melh-xyz.github.io/photophore/";
-const ids = ["profil-materiau", "nom-profil", "moodle-client-id", "config-moodle", "profil-statut",
+const ids = ["depart-admin", "depart-enregistrer", "depart-aide", "profil-materiau", "nom-profil", "moodle-client-id", "config-moodle", "profil-statut",
   "profil-connexion", "profil-deconnexion", "profil-actualiser", "profil-creer", "profil-modifier", "profil-supprimer", "profil-nouveau"];
 
 function mockDom(url) {
@@ -211,5 +211,78 @@ test("flux UI simulé : PKCE, contrôle des droits, reprise de session, profils 
   } finally {
     globalThis.setInterval = realInterval;
     globalThis.fetch = realFetch;
+  }
+});
+
+test("réglages communs : administrateur, annulation, conflit, révocation et lecture", async () => {
+  const { fetch, setInterval, confirm } = globalThis;
+  globalThis.setInterval = () => 0;
+  let admin = true, stored = null, writes = 0;
+  sessionStorage.setItem(tokenKey, JSON.stringify({ token:"mock", expires:Date.now()+60000, scope:config.scope }));
+  globalThis.fetch = async (url, options) => {
+    if (url === config.check) return Response.json({allowed:true, app:"photophore"});
+    assert.equal(url, config.profiles);
+    if (!options.body) return Response.json({profiles:[], selected:null, canManagePresets:admin, presets:stored ? [stored] : []});
+    writes++;
+    if (!admin) return Response.json({error:"admin_required"}, {status:403});
+    const body = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(body).sort(), ["action", "preset", "revision", "settings"]);
+    assert.equal(body.action, "save_preset");
+    assert.equal(body.preset, "isorel");
+    assert.ok(!("x" in body.settings));
+    if (body.revision !== (stored?.revision ?? 0)) return Response.json({error:"stale_preset"}, {status:409});
+    stored = { id:body.preset, revision:body.revision+1, settings:body.settings };
+    return Response.json({preset:stored});
+  };
+  try {
+    let ui = mockDom(baseUrl);
+    const choose = id => {
+      ui.controls["profil-materiau"].value = "preset:" + id;
+      ui.controls["profil-materiau"].dispatchEvent(new Event("change"));
+    };
+    await import("../material-profiles.js?admin=1");
+    await settle(()=>!ui.controls["profil-creer"].disabled);
+    assert.equal(ui.controls["depart-admin"].hidden, false);
+    const button = ui.controls["depart-enregistrer"];
+    assert.equal(button.disabled, true);
+    choose("isorel");
+    assert.equal(button.disabled, false);
+    ui.fields.decalage_ouvertures.value = "0.18";
+    globalThis.confirm = () => false;
+    await button.click();
+    assert.equal(writes, 0);
+    globalThis.confirm = text => text.includes("Isorel 3 mm");
+    await button.click();
+    assert.equal(stored.settings.decalage_ouvertures, 0.18);
+    choose("pmma");
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.1");
+    choose("isorel");
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.18");
+    stored.revision++;
+    ui.fields.decalage_ouvertures.value = "0.15";
+    await button.click();
+    assert.match(ui.controls["profil-statut"].textContent, /ont changé/);
+    await ui.controls["profil-actualiser"].click();
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.15");
+    assert.equal(button.disabled, true);
+    choose("isorel");
+    admin = false;
+    await button.click();
+    assert.equal(ui.controls["depart-admin"].hidden, true);
+    assert.equal(writes, 3);
+    ui = mockDom(baseUrl);
+    await import("../material-profiles.js?admin=2");
+    await settle(()=>!ui.controls["profil-creer"].disabled);
+    choose("isorel");
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.18");
+    assert.equal(ui.controls["depart-admin"].hidden, true);
+    await ui.controls["depart-enregistrer"].click();
+    assert.equal(writes, 3);
+    ui.controls["profil-deconnexion"].click();
+    choose("isorel");
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.1");
+  } finally {
+    Object.assign(globalThis, {fetch, setInterval, confirm});
+    sessionStorage.removeItem(tokenKey);
   }
 });

@@ -36,9 +36,7 @@ Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les recta
 
 Dans **Profil de matériau**, le groupe **Mes réglages** rassemble vos profils enregistrés. **Actualiser** recharge la liste depuis Moodle en conservant les valeurs du formulaire, sans les enregistrer.
 
-Les **Réglages de départ** comprennent deux modèles, Isorel 3 mm et PMMA 3 mm.
-Ils reprennent les réglages historiques (dont 0,1 mm de compensation et 0,1 mm d'agrandissement des ouvertures)
-et ne constituent pas des réglages calibrés pour ces matériaux : ajustez-les après vos essais d'assemblage.
+Les **Réglages de départ** comprennent Isorel 3 mm et PMMA 3 mm. Après connexion, Moodle fournit les réglages communs pour chaque matériau. Hors connexion ou en l’absence de réglages communs, les valeurs intégrées restent disponibles. Elles sont à calibrer sur votre machine.
 
 1. Sélectionnez un modèle, puis ajustez l'épaisseur, la compensation, le style des doigts et les réglages avancés.
 2. Connectez-vous à Moodle, donnez un nom aux réglages et cliquez sur **Créer**.
@@ -49,9 +47,18 @@ Les profils Moodle sont personnels et accessibles depuis un autre ordinateur apr
 Le générateur et les modèles restent publics et utilisables sans authentification. Aucun profil personnel n'est enregistré localement. Comme Gestion de classe, le jeton OAuth temporaire est conservé uniquement dans la session de l'onglet (sessionStorage), jamais dans localStorage.
 Le Client ID public peut être mémorisé localement tant qu'il n'est pas renseigné dans le dépôt. Après un rechargement, l'application revérifie les droits et recharge les profils si le jeton de l'onglet est encore valide.
 
+### Modifier les réglages de départ
+
+1. Connectez-vous avec un compte administrateur du site Moodle autorisé à accéder à Photophore.
+2. Dans **Réglages de départ**, sélectionnez **Isorel 3 mm** ou **PMMA 3 mm**.
+3. Ajustez les paramètres du matériau, puis cliquez sur **Enregistrer les réglages de départ** et confirmez. Le nom du matériau est fixe. Les dimensions du projet, le mode intérieur/extérieur et l’empilage restent indépendants.
+4. Les autres utilisateurs retrouvent les valeurs à la prochaine connexion ou après **Actualiser**. Sélectionnez de nouveau le matériau pour charger ses valeurs. Les profils personnels restent inchangés.
+
+Le serveur vérifie les droits à chaque enregistrement et refuse une révision obsolète. Le bouton reste masqué avec les versions du plugin antérieures à 0.4.0-alpha. Les deux portées OAuth existantes sont conservées.
+
 ### Configuration de Moodle (5.3)
 
-- Installer la mise à jour `local_appaccess` **0.3.1-alpha** (nécessaire pour enregistrer les centièmes de millimètre) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
+- Installer la mise à jour `local_appaccess` **0.4.0-alpha** (réglages de départ partagés) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
 - Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
 - Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.
 - Les URL OAuth et API de `moodle-config.js` sont celles utilisées par la plateforme techno-melh ; vérifier les URL réelles affichées par le plugin, notamment si le routeur utilise `r.php`.
