@@ -19,6 +19,11 @@ GitHub Pages ne sert que des fichiers statiques : tout le calcul se fait chez le
 
 Réglez les dimensions, l’épaisseur du matériau et la compensation de découpe.
 Cochez **Rendre le photophore empilable** pour ajouter des pieds et des encoches complémentaires.
+Choisissez le style des doigts **Rectangulaire** ou **À ressorts** juste en dessous.
+
+Dans **Réglages avancés**, le champ **Taille des ouvertures en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,1 mm.
+La valeur par défaut de 0,1 mm augmente la largeur et la hauteur de 0,2 mm chacune, sans déplacer le centre ni modifier les doigts du fond. La compensation laser reste active. Saisissez 0 pour retrouver le tracé initial.
+
 Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger le SVG** pour enregistrer le plan de découpe.
 
 Le formulaire produit quatre parois pleines et un fond. Il ne propose plus d’import de motifs.

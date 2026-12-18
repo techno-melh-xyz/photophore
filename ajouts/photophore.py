@@ -1,6 +1,8 @@
 # Photophore à parois pleines, standard ou empilable.
 # Basé sur ABox de Boxes.py (Florian Festi, GPL v3 ou ultérieure).
 
+from math import isfinite
+
 from boxes.generators.abox import ABox
 
 
@@ -9,7 +11,22 @@ class Photophore(ABox):
 
     description = "Photophore avec ou sans pieds et encoches d’empilage."
 
+    def __init__(self):
+        super().__init__()
+        self.argparser.add_argument(
+            "--decalage_ouvertures", type=float, default=0.1,
+            help="Agrandissement des ouvertures du fond en mm par côté",
+        )
+
+    def rectangularHole(self, x, y, dx, dy, r=0, center_x=True, center_y=True):
+        # Sur ce modèle, seules les mortaises du fond (bords h et s) utilisent
+        # rectangularHole. Boxes applique ensuite la compensation du laser.
+        delta = 2 * self.decalage_ouvertures
+        super().rectangularHole(x, y, dx + delta, dy + delta, r, center_x, center_y)
+
     def render(self):
+        if not isfinite(self.decalage_ouvertures) or self.decalage_ouvertures < 0:
+            raise ValueError("Le décalage des ouvertures doit être positif ou nul.")
         x, y, h = self.x, self.y, self.h
         empilable = self.bottom_edge == "s"
 
