@@ -26,7 +26,7 @@ export function validateSettings(settings) {
   for (const [field, [min, max]] of Object.entries(LIMITS)) {
     const value = settings[field];
     if (!Number.isFinite(value) || value < min || value > max ||
-        (field === "decalage_ouvertures" && Math.abs(value * 10 - Math.round(value * 10)) > 1e-8)) {
+        (field === "decalage_ouvertures" && Math.abs(value * 100 - Math.round(value * 100)) > 1e-8)) {
       throw Error("Vérifiez le réglage « " + field + " » (valeur " + min + " à " + max + ").");
     }
     clean[field] = value;

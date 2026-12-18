@@ -108,7 +108,7 @@ test("flux UI simulé : PKCE, contrôle des droits, reprise de session, profils 
     assert.equal(ui.applied(), 1);
     ui.fields.FingerJoint_style.value = "springs";
     ui.fields.burn.value = "0.25";
-    ui.fields.decalage_ouvertures.value = "0.3";
+    ui.fields.decalage_ouvertures.value = "0.15";
     ui.controls["moodle-client-id"].value = testClientId;
     await ui.controls["profil-connexion"].click();
     const authorize = new URL(ui.nav.href);
@@ -129,10 +129,17 @@ test("flux UI simulé : PKCE, contrôle des droits, reprise de session, profils 
     await ui.controls["profil-creer"].click();
     assert.equal(records.length, 1);
     assert.equal(ui.controls["profil-materiau"].value, "saved:1");
-    assert.equal(records[0].settings.decalage_ouvertures, 0.3);
+    assert.equal(records[0].settings.decalage_ouvertures, 0.15);
+    assert.deepEqual(ui.controls["profil-materiau"].children.slice(1).map(group => group.label),
+      ["Mes réglages", "Réglages de départ"]);
+    ui.fields.decalage_ouvertures.value = "0.18";
+    await ui.controls["profil-actualiser"].click();
+    assert.equal(records[0].settings.decalage_ouvertures, 0.15);
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.18");
     ui.fields.burn.value = "0.15";
     await ui.controls["profil-modifier"].click();
     assert.equal(records[0].revision, 2);
+    assert.equal(records[0].settings.decalage_ouvertures, 0.18);
     assert.equal(records[0].settings.burn, 0.15);
 
     // Reapplication restores the saved settings without touching project dimensions.
@@ -169,6 +176,7 @@ test("flux UI simulé : PKCE, contrôle des droits, reprise de session, profils 
     ui.controls["profil-materiau"].value = "saved:1";
     ui.controls["profil-materiau"].dispatchEvent(new Event("change"));
     assert.equal(ui.fields.burn.value, "0.15");
+    assert.equal(ui.fields.decalage_ouvertures.value, "0.18");
     await ui.controls["profil-supprimer"].click();
     assert.equal(records.length, 0);
     // Révocation des droits lors d'une actualisation : pas d'accès à l'API.

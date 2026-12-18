@@ -112,7 +112,7 @@
         <div class="actions">
           <button type="button" class="secondaire" id="profil-connexion">Connexion Moodle</button>
           <button type="button" class="secondaire" id="profil-deconnexion" hidden>Déconnexion</button>
-          <button type="button" class="secondaire" id="profil-actualiser" hidden>Actualiser</button>
+          <button type="button" class="secondaire" id="profil-actualiser" title="Recharger la liste depuis Moodle sans enregistrer les modifications en cours" hidden>Actualiser</button>
         </div>
         <label><span class="nom">Nom du profil à enregistrer</span>
           <input type="text" id="nom-profil" maxlength="80" placeholder="Ex. Isorel 3 mm – xTool">
@@ -153,10 +153,10 @@
       <details>
         <summary>Réglages avancés</summary>
         <label><span class="nom">Taille des ouvertures en bas des parois <small>(mm par côté)</small></span>
-          <input type="number" name="decalage_ouvertures" value="0.1" min="0" step="0.1" required
+          <input type="number" name="decalage_ouvertures" value="0.1" min="0" step="0.01" required
                  aria-describedby="aide-ouvertures">
         </label>
-        <p id="aide-ouvertures">Un décalage de 0,1 mm vers l’extérieur ajoute 0,2 mm à la largeur et à la hauteur de chaque ouverture. Indiquez 0 pour conserver la taille initiale.</p>
+        <p id="aide-ouvertures">Réglez par pas de 0,01 mm. Par exemple, 0,15 mm par côté ajoute 0,30 mm à la largeur et à la hauteur de chaque ouverture. Saisissez 0 pour conserver la taille initiale.</p>
         <div class="deux">
           <label><span class="nom">Largeur des doigts <small>(× épaisseur)</small></span>
             <input type="number" name="FingerJoint_finger" value="2" min="0.5" step="any"></label>
@@ -216,6 +216,16 @@ def generer(args):
 
 const statut = document.getElementById("statut");
 const formulaire = document.getElementById("formulaire");
+// Certains navigateurs ignorent la virgule dans un champ numérique et lisent « 0,16 » comme « 016 ».
+// Insérer le séparateur au curseur en conservant la sélection et l’annulation natives.
+const ouvertures = formulaire.elements.namedItem("decalage_ouvertures");
+ouvertures.addEventListener("beforeinput", event => {
+  if (!event.cancelable || event.isComposing || !event.data?.includes(",") ||
+      !document.queryCommandSupported?.("insertText")) return;
+  event.preventDefault();
+  const texte = event.data.trim();
+  if (/^\d*,\d*$/.test(texte)) document.execCommand("insertText", false, texte.replace(",", "."));
+});
 const boutonGenerer = document.getElementById("bouton-generer");
 const boutonTelecharger = document.getElementById("bouton-telecharger");
 const apercu = document.getElementById("apercu");
@@ -347,6 +357,6 @@ boutonTelecharger.addEventListener("click", () => {
 
 demarrer();
 </script>
-<script type="module" src="material-profiles.js?v=20261218-2"></script>
+<script type="module" src="material-profiles.js?v=20261218-3"></script>
 </body>
 </html>

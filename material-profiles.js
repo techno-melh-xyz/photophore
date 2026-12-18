@@ -1,5 +1,5 @@
 import { moodleConfig as config } from "./moodle-config.js?v=20261218-2";
-import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing } from "./material-profile-core.js";
+import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing } from "./material-profile-core.js?v=20261218-3";
 
 const $ = id => document.getElementById(id);
 const form = $("formulaire");
@@ -61,12 +61,12 @@ function renderList(value = select.value) {
   option(select, "", "Réglages manuels");
   if (profiles.length) {
     const saved = document.createElement("optgroup");
-    saved.label = "Mes profils Moodle";
+    saved.label = "Mes réglages";
     for (const profile of profiles) option(saved, "saved:" + profile.id, profile.name);
     select.append(saved);
   }
   const defaults = document.createElement("optgroup");
-  defaults.label = "Modèles de départ (à calibrer)";
+  defaults.label = "Réglages de départ";
   for (const preset of PRESETS) option(defaults, "preset:" + preset.id, preset.name);
   select.append(defaults);
   select.value = [...select.options].some(o => o.value === value) ? value : "";
@@ -81,7 +81,7 @@ function choose() {
     applySettings(form, profile.settings);
     name.value = profile.name;
     form.dispatchEvent(new Event("profil-applique"));
-    note(preset ? "Modèle appliqué. Calibrez les réglages, puis enregistrez votre profil dans Moodle." :
+    note(preset ? "Réglages de départ appliqués. Ajustez-les après vos essais de découpe, puis enregistrez votre profil." :
       "Profil appliqué. Cliquez sur Générer pour actualiser le SVG.");
   } else {
     name.value = "";
@@ -289,7 +289,7 @@ async function exchange(payload) {
       busy: "Moodle est occupé. Réessayez."
     };
     throw Error(errors[code] || (response.status === 404 ?
-      "Route des profils introuvable. Installez local_appaccess 0.3.0-alpha et purgez les caches Moodle." :
+      "Route des profils introuvable. Installez local_appaccess 0.3.1-alpha et purgez les caches Moodle." :
       "Moodle : erreur HTTP " + response.status + "."));
   }
   if (!connected()) throw Error("Session expirée. Reconnectez-vous.");
@@ -315,7 +315,7 @@ async function refresh() {
   }
 }
 async function save(action) {
-  if (!profilesReady) throw Error("Actualisez vos profils Moodle avant de les modifier.");
+  if (!profilesReady) throw Error("Actualisez la liste de vos réglages avant de les modifier.");
   const payload = { action, name: validateName(name.value), settings: readSettings(form) };
   if (action === "update") {
     if (!selectedRecord) throw Error("Sélectionnez un profil Moodle.");
@@ -329,7 +329,7 @@ async function save(action) {
   note("Profil « " + selectedRecord.name + " » enregistré dans Moodle.");
 }
 async function remove() {
-  if (!profilesReady) throw Error("Actualisez vos profils Moodle avant de les supprimer.");
+  if (!profilesReady) throw Error("Actualisez la liste de vos réglages avant de les supprimer.");
   if (!selectedRecord || !confirm("Supprimer le profil « " + selectedRecord.name + " » de Moodle ?")) return;
   const result = await exchange({ action: "delete", id: selectedRecord.id, revision: selectedRecord.revision });
   profiles = result.profiles;

@@ -23,8 +23,15 @@ test("un profil n'affecte jamais les dimensions ou l'empilage", () => {
   assert.deepEqual(readSettings(form), updated);
   for (const field of ["x", "y", "h", "outside", "ph_empilable"]) assert.equal(form.values[field].value, "200");
 });
-test("les valeurs invalide ou champs inconnus sont refusés", () => {
-  for (const bad of [{ thickness: NaN }, { burn: -1 }, { decalage_ouvertures: 0.15 }, { FingerJoint_style: "barbs" }, { thickness: "3" }, { x: 100 }]) {
+test("les ouvertures conservent les centièmes de millimètre", () => {
+  const form = mockForm();
+  for (const value of [0, 0.01, 0.1, 0.15, 0.16, 0.18, 0.29, 20]) {
+    applySettings(form, { ...initial, decalage_ouvertures: value });
+    assert.equal(readSettings(form).decalage_ouvertures, value);
+  }
+});
+test("les valeurs invalides ou champs inconnus sont refusés", () => {
+  for (const bad of [{ thickness: NaN }, { burn: -1 }, { decalage_ouvertures: 0.155 }, { FingerJoint_style: "barbs" }, { thickness: "3" }, { x: 100 }]) {
     assert.throws(() => validateSettings({ ...initial, ...bad }));
   }
   assert.throws(() => validateName("<script>"));

@@ -24,7 +24,7 @@ Réglez les dimensions, l’épaisseur du matériau et la compensation de décou
 Cochez **Rendre le photophore empilable** pour ajouter des pieds et des encoches complémentaires.
 Choisissez le style des doigts **Rectangulaire** ou **À ressorts** juste en dessous.
 
-Dans **Réglages avancés**, le champ **Taille des ouvertures en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,1 mm.
+Dans **Réglages avancés**, le champ **Taille des ouvertures en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,01 mm (par exemple 0,15 ou 0,18 mm).
 La valeur par défaut de 0,1 mm augmente la largeur et la hauteur de 0,2 mm chacune, sans déplacer le centre ni modifier les doigts du fond. La compensation laser reste active. Saisissez 0 pour retrouver le tracé initial.
 
 Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger le SVG** pour enregistrer le plan de découpe.
@@ -34,7 +34,9 @@ Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les recta
 
 ## Profils de matériaux
 
-La section **Profil de matériau** propose deux modèles de départ : Isorel 3 mm et PMMA 3 mm.
+Dans **Profil de matériau**, le groupe **Mes réglages** rassemble vos profils enregistrés. **Actualiser** recharge la liste depuis Moodle en conservant les valeurs du formulaire, sans les enregistrer.
+
+Les **Réglages de départ** comprennent deux modèles, Isorel 3 mm et PMMA 3 mm.
 Ils reprennent les réglages historiques (dont 0,1 mm de compensation et 0,1 mm d'agrandissement des ouvertures)
 et ne constituent pas des réglages calibrés pour ces matériaux : ajustez-les après vos essais d'assemblage.
 
@@ -49,7 +51,7 @@ Le Client ID public peut être mémorisé localement tant qu'il n'est pas rensei
 
 ### Configuration de Moodle (5.3)
 
-- Installer la mise à jour `local_appaccess` **0.3.0-alpha** sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
+- Installer la mise à jour `local_appaccess` **0.3.1-alpha** (nécessaire pour enregistrer les centièmes de millimètre) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
 - Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
 - Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.
 - Les URL OAuth et API de `moodle-config.js` sont celles utilisées par la plateforme techno-melh ; vérifier les URL réelles affichées par le plugin, notamment si le routeur utilise `r.php`.
