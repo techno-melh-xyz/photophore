@@ -29,7 +29,6 @@
   @media(max-width:560px){ .entete-photo {align-items:flex-start;gap:12px;} .entete-photo img{width:38%;height:auto;aspect-ratio:1;} }
   h1 { margin: 0 0 4px; font-size: 1.6rem; }
   h2 { font-size: 1.05rem; margin: 0 0 10px; }
-  .sous-titre { color: var(--discret); margin: 0 0 16px; }
   .grille { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
   @media (max-width: 800px) { .grille { grid-template-columns: 1fr; } }
   .carte {
@@ -66,11 +65,6 @@
   #apercu img { max-width: 100%; height: auto; display: block; }
   #apercu .vide { color: #777; padding: 24px; text-align: center; }
   #infos { color: var(--discret); font-size: .9rem; margin: 8px 0 0; }
-  input[type=file] { width: 100%; font: inherit; font-size: .85rem; }
-  .face { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; margin-bottom: 8px; }
-  .face label { margin-bottom: 0; }
-  .face button { padding: 6px 10px; font-weight: 500; }
-  .aide { color: var(--discret); font-size: .82rem; margin: 0 0 10px; }
   footer { padding-bottom: 32px; color: var(--discret); font-size: .85rem; }
   footer a, header a { color: var(--accent); }
 </style>
@@ -81,7 +75,6 @@
     <img src="photophore.jpg" alt="Photophore de Noël avec motifs ajourés et lumière LED">
     <div class="intro">
       <h1>Générateur de photophores</h1>
-      <p class="sous-titre">Indiquez les dimensions, l'épaisseur du bois<br> et envoyez vos dessins pour les parois autour.</p>
     </div>
   </div>
 </header>
@@ -114,38 +107,6 @@
         <input type="checkbox" name="ph_empilable">
         <span>Rendre le photophore empilable</span>
       </label>
-
-      <h2>Dessins des parois (photophore)</h2>
-      <p class="aide">
-        Chargez des fichiers SVG : chaque dessin est ajusté, centré et découpé dans la paroi.
-        Les textes doivent être convertis en chemins. Laissez vide pour une paroi pleine.
-      </p>
-      <label class="case"><input type="checkbox" name="ph_meme">
-        <span>Même dessin sur les 4 parois (celui de la paroi 1)</span></label>
-      <div class="face">
-        <label><span class="nom">Paroi 1 — largeur × hauteur</span>
-          <input type="file" name="ph_face0" accept=".svg,image/svg+xml"></label>
-        <button type="button" class="secondaire" data-retirer="0">Retirer</button>
-      </div>
-      <div class="face">
-        <label><span class="nom">Paroi 2 — largeur × hauteur</span>
-          <input type="file" name="ph_face1" accept=".svg,image/svg+xml"></label>
-        <button type="button" class="secondaire" data-retirer="1">Retirer</button>
-      </div>
-      <div class="face">
-        <label><span class="nom">Paroi 3 — profondeur × hauteur</span>
-          <input type="file" name="ph_face2" accept=".svg,image/svg+xml"></label>
-        <button type="button" class="secondaire" data-retirer="2">Retirer</button>
-      </div>
-      <div class="face">
-        <label><span class="nom">Paroi 4 — profondeur × hauteur</span>
-          <input type="file" name="ph_face3" accept=".svg,image/svg+xml"></label>
-        <button type="button" class="secondaire" data-retirer="3">Retirer</button>
-      </div>
-      <label><span class="nom">Marge autour du dessin <small>(mm, depuis les bords de la paroi)</small></span>
-        <input type="number" name="ph_marge" value="8" min="0" step="any"></label>
-      <label class="case"><input type="checkbox" name="ph_fond" checked>
-        <span>Ignorer un rectangle de fond (page blanche exportée avec le dessin)</span></label>
 
       <details>
         <summary>Réglages avancés</summary>
@@ -199,35 +160,18 @@
 "use strict";
 
 const CODE_PYTHON = `
-import json
+from boxes.generators.photophore import Photophore
 
-def generer(args, textes, marge, ignorer_fond):
-    from boxes.generators.photophore import Photophore
-    from boxes.svgimport import lire_svg
-
+def generer(args):
     def erreur(message):
         raise ValueError(message)
 
     b = Photophore()
     b.argparser.error = erreur
     b.parseArgs(list(args))
-    b.marge = float(marge)
-    b.empilable = (b.bottom_edge == "s")
-    avertissements = []
-    for i, texte in enumerate(list(textes)):
-        if not texte:
-            continue
-        try:
-            dessin = lire_svg(texte, ignorer_fond=bool(ignorer_fond))
-        except Exception as e:
-            raise ValueError("Paroi %d : %s" % (i + 1, e))
-        b.dessins[i] = dessin
-        avertissements += ["Paroi %d : %s" % (i + 1, a) for a in dessin.avertissements]
     b.open()
     b.render()
-    data = b.close()
-    return json.dumps({"svg": data.getvalue().decode("utf-8"),
-                       "avertissements": avertissements})
+    return b.close().getvalue().decode("utf-8")
 `;
 
 const statut = document.getElementById("statut");
@@ -237,7 +181,6 @@ const boutonTelecharger = document.getElementById("bouton-telecharger");
 const apercu = document.getElementById("apercu");
 const infos = document.getElementById("infos");
 
-const svgParois = [null, null, null, null];   // texte SVG chargé pour chaque paroi
 let pyodide = null;
 let generer = null;
 let urlSvg = null;
@@ -262,7 +205,7 @@ async function demarrer() {
     await micropip.install(["affine>=3.0.1", "qrcode"]);
 
     message("Chargement du code de Boxes…");
-    const reponse = await fetch("boxes.zip");
+    const reponse = await fetch("boxes.zip?v=4789ce11");
     if (!reponse.ok) throw new Error("boxes.zip introuvable (HTTP " + reponse.status + ")");
     pyodide.unpackArchive(await reponse.arrayBuffer(), "zip", { extractDir: "/home/pyodide" });
     pyodide.runPython("import sys\nif '/home/pyodide' not in sys.path: sys.path.insert(0, '/home/pyodide')");
@@ -305,16 +248,13 @@ async function lancerGeneration() {
   // laisse le navigateur afficher le message avant le calcul
   await new Promise(r => setTimeout(r, 30));
   try {
-    const args = construireArguments();
-    const f = new FormData(formulaire);
-    const meme = f.has("ph_meme");
-    const textes = meme ? [svgParois[0], svgParois[0], svgParois[0], svgParois[0]] : svgParois.slice();
-    const marge = parseFloat(f.get("ph_marge")) || 0;
-    const resultat = JSON.parse(generer(pyodide.toPy(args), pyodide.toPy(textes), marge, f.has("ph_fond")));
-    afficher(resultat.svg, textes.some(t => t));
-    message(resultat.avertissements.length
-      ? "Terminé. À noter : " + resultat.avertissements.join(" ; ")
-      : "Terminé.");
+    const args = pyodide.toPy(construireArguments());
+    try {
+      afficher(generer(args));
+    } finally {
+      args.destroy();
+    }
+    message("Terminé.");
   } catch (e) {
     console.error(e);
     // Garde les dernières lignes utiles de la trace Python
@@ -325,7 +265,7 @@ async function lancerGeneration() {
   }
 }
 
-function afficher(svg, avecDessins) {
+function afficher(svg) {
   if (urlSvg) URL.revokeObjectURL(urlSvg);
   urlSvg = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
 
@@ -342,39 +282,6 @@ function afficher(svg, avecDessins) {
   infos.textContent = l && h ? "Planche : " + l + " × " + h : "";
   boutonTelecharger.disabled = false;
 }
-
-// --- dessins des parois -------------------------------------------------
-const champsFichier = [0, 1, 2, 3].map(i => formulaire.elements["ph_face" + i]);
-
-champsFichier.forEach((champ, i) => {
-  champ.addEventListener("change", async () => {
-    const fichier = champ.files[0];
-    svgParois[i] = null;
-    if (!fichier) return;
-    try {
-      svgParois[i] = await fichier.text();
-    } catch (e) {
-      message("Lecture impossible : " + fichier.name, true);
-    }
-  });
-});
-
-document.querySelectorAll("[data-retirer]").forEach(bouton => {
-  bouton.addEventListener("click", () => {
-    const i = Number(bouton.dataset.retirer);
-    champsFichier[i].value = "";
-    svgParois[i] = null;
-  });
-});
-
-formulaire.elements["ph_meme"].addEventListener("change", e => {
-  champsFichier.slice(1).forEach(c => { c.disabled = e.target.checked; });
-});
-
-formulaire.addEventListener("reset", () => {
-  svgParois.fill(null);
-  champsFichier.forEach(c => { c.disabled = false; });
-});
 
 formulaire.addEventListener("submit", e => { e.preventDefault(); lancerGeneration(); });
 document.getElementById("bouton-reinit").addEventListener("click", () => {

@@ -1,6 +1,6 @@
-# Générateur de boîte dans le navigateur (Boxes.py + GitHub Pages)
+# Générateur de photophores dans le navigateur (Boxes.py + GitHub Pages)
 
-Cette page fait tourner le générateur **ABox** de [Boxes.py](https://github.com/florianfesti/boxes)
+Cette page fait tourner un générateur dérivé de **ABox** de [Boxes.py](https://github.com/florianfesti/boxes)
 directement dans le navigateur, grâce à [Pyodide](https://pyodide.org) (Python compilé en WebAssembly).
 GitHub Pages ne sert que des fichiers statiques : tout le calcul se fait chez le visiteur.
 
@@ -12,21 +12,17 @@ GitHub Pages ne sert que des fichiers statiques : tout le calcul se fait chez le
 | `boxes.zip` | le code Python de Boxes (cœur + générateur ABox) |
 | `LICENSE.txt` | licence GPL v3 de Boxes.py |
 | `construire_zip.py` | script pour régénérer `boxes.zip` depuis le dépôt officiel |
-| `ajouts/photophore.py` | générateur « Photophore » : ABox avec des dessins découpés dans les 4 parois |
+| `ajouts/photophore.py` | générateur « Photophore » : parois pleines, avec option d’empilage |
 | `ajouts/svgimport.py` | lecture des fichiers SVG (chemins, rectangles, cercles, ellipses, lignes, polygones, `<use>`) |
 
-## Photophore : dessins SVG sur les parois
+## Utilisation
 
-Dans le formulaire, chaque paroi peut recevoir un fichier SVG :
+Réglez les dimensions, l’épaisseur du matériau et la compensation de découpe.
+Cochez **Rendre le photophore empilable** pour ajouter des pieds et des encoches complémentaires.
+Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger le SVG** pour enregistrer le plan de découpe.
 
-- parois 1 et 2 : largeur × hauteur ; parois 3 et 4 : profondeur × hauteur ;
-- le dessin est ajusté (proportions conservées) et centré dans la zone pleine de la paroi, avec la marge demandée ;
-- **tous les contours sont découpés**, qu'ils soient remplis ou non. Pour un pochoir avec des îlots (le centre d'un « O »), prévoir des ponts dans le dessin ;
-- les textes ne sont pas lus : les convertir en chemins (Inkscape : *Chemin → Objet en chemin*) ;
-- un rectangle de fond (page blanche exportée avec le dessin) est ignoré si la case est cochée ;
-- les images (JPG/PNG) intégrées au SVG sont ignorées : vectoriser d'abord.
-
-Les courbes sont converties en petits segments (écart inférieur à 0,02 mm) dans le SVG final.
+Le formulaire produit quatre parois pleines et un fond. Il ne propose plus d’import de motifs.
+Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les rectangles de fond détectés autour des motifs.
 
 ## Mise en ligne
 

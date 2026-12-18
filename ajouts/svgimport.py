@@ -404,7 +404,7 @@ def _est_rectangle(sous):
                    (round(p[0], 6), round(p[1], 6)) for p in pts)) == 4
 
 
-def lire_svg(texte, ignorer_fond=True):
+def lire_svg(texte):
     """Lit un SVG et retourne un Dessin dont le cadre englobant démarre en (0, 0)."""
     try:
         racine = ET.fromstring(texte.encode("utf-8") if isinstance(texte, str) else texte)
@@ -474,7 +474,7 @@ def lire_svg(texte, ignorer_fond=True):
         ys = [p[1] for p in pts]
         return min(xs), min(ys), max(xs), max(ys)
 
-    if ignorer_fond and len(dessin.formes) > 1:
+    if len(dessin.formes) > 1:
         x0, y0, x1, y1 = cadre(dessin.formes)
         w, h = x1 - x0, y1 - y0
         gardees = []
