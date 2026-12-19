@@ -37,9 +37,12 @@ Dans **Plan de découpe**, choisissez le contenu du SVG.
 - **Photophore + test** ajoute deux petites pièces rouges à côté du fond.
 - **Test seul** permet de découper uniquement ces deux pièces dans une chute du matériau choisi.
 
-Les deux modes avec test actualisent automatiquement le tracé après chaque réglage. Les pièces utilisent le même style de doigts, la même épaisseur, la même compensation laser, le même jeu et le même surplus que le photophore. Le test se limite à la jonction du fond avec la paroi, sans les pieds d’empilage.
+Les deux modes avec test actualisent automatiquement le tracé après chaque réglage. Les pièces utilisent le même style de doigts, la même épaisseur, la même compensation laser, le même jeu et le même surplus que le photophore.
 
-Découpez les tracés rouges à l’échelle 1:1, puis emboîtez les deux doigts dans les deux ouvertures à angle droit. Si l’assemblage est trop serré, augmentez légèrement le surplus. S’il est trop lâche, réduisez-le.
+Découpez les tracés rouges à l’échelle 1:1, puis faites deux essais avec les mêmes pièces.
+
+1. **Entre deux parois** — Emboîtez les deux bords crénelés à angle droit. Ajustez le jeu des doigts si nécessaire.
+2. **Entre le fond et une paroi** — Séparez les pièces et insérez les deux mêmes doigts dans les ouvertures. Augmentez le surplus si l’assemblage est trop serré ou réduisez-le s’il est trop lâche. Ce réglage ne modifie pas les bords crénelés.
 
 Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les rectangles de fond détectés autour des motifs.
 

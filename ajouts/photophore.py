@@ -54,8 +54,9 @@ class Photophore(ABox):
         prise = max(8.0, 3 * self.thickness)
         self.set_source_color(Color.RED)
         self._couleur_trous = Color.RED
-        # Même assemblage fond/paroi pour les deux modèles, sans les pieds.
-        self.rectangularWall(largeur, prise - self.thickness, "heee", move="up")
+        # Le bord f de la seconde pièce se teste dans les ouvertures h et
+        # sur le bord complémentaire F de la première, comme entre deux parois.
+        self.rectangularWall(largeur, prise - self.thickness, "heFe", move="up")
         self.rectangularWall(largeur, prise, "feee", move="up")
 
     def _photophore(self):

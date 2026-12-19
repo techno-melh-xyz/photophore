@@ -31,15 +31,21 @@ class TestAssemblage(unittest.TestCase):
                                      f"--thickness={epaisseur}", "--FingerJoint_finger=1.7",
                                      "--FingerJoint_space=1.25", "--FingerJoint_play=0.04",
                                      "--decalage_ouvertures=0.18")
-                    bord = boite.edges["f"]
+                    bord, complement = boite.edges["f"], boite.edges["F"]
                     with patch.object(bord, "draw_finger", wraps=bord.draw_finger) as doigts, \
+                         patch.object(complement, "draw_finger", wraps=complement.draw_finger) as encoches, \
                          patch.object(boite, "rectangularHole", wraps=boite.rectangularHole) as trous:
                         pieces = groupes(boite)
                     self.assertEqual([len(g) for g in pieces], [3, 1])
                     self.assertTrue(all(p.get("stroke") == "rgb(255,0,0)" for g in pieces for p in g))
                     self.assertEqual(doigts.call_count, 2)
-                    for appel in doigts.call_args_list:
-                        self.assertEqual(appel.args[2], style)
+                    self.assertEqual(encoches.call_count, 2)
+                    for doigt, encoche in zip(doigts.call_args_list, encoches.call_args_list):
+                        self.assertEqual(doigt.args[2], style)
+                        self.assertTrue(doigt.args[3])
+                        self.assertFalse(encoche.args[3])
+                        self.assertAlmostEqual(encoche.args[0] - doigt.args[0], 0.04 * epaisseur)
+                        self.assertAlmostEqual(encoche.args[1], doigt.args[1])
                     self.assertEqual(trous.call_count, 2)
                     a, b = trous.call_args_list
                     self.assertAlmostEqual(b.args[0] - a.args[0], (1.7 + 1.25) * epaisseur)

@@ -227,7 +227,7 @@
         <label><input type="radio" name="plan" value="complet">Photophore + test</label>
         <label><input type="radio" name="plan" value="test">Test seul</label>
       </div>
-      <p id="aide-test">Le test en rouge comprend deux pièces à emboîter à angle droit, l’une avec deux doigts, l’autre avec deux ouvertures.</p>
+      <p id="aide-test">Deux essais avec les mêmes pièces rouges. Insérez les deux doigts dans les ouvertures pour tester le fond, puis emboîtez les deux bords crénelés à angle droit pour tester les parois.</p>
       <div id="apercu"><div class="vide">Le dessin des pièces apparaîtra ici.</div></div>
       <p id="infos"></p>
       <div class="actions" style="margin-top:12px">
@@ -320,7 +320,7 @@ async function demarrer() {
     await micropip.install(["affine>=3.0.1", "qrcode"]);
 
     message("Chargement du code de Boxes…");
-    const reponse = await fetch("boxes.zip?v=eec09a79");
+    const reponse = await fetch("boxes.zip?v=9537bbc8");
     if (!reponse.ok) throw new Error("boxes.zip introuvable (HTTP " + reponse.status + ")");
     pyodide.unpackArchive(await reponse.arrayBuffer(), "zip", { extractDir: "/home/pyodide" });
     pyodide.runPython("import sys\nif '/home/pyodide' not in sys.path: sys.path.insert(0, '/home/pyodide')");
@@ -398,7 +398,7 @@ function afficher(svg) {
   const img = document.createElement("img");
   const plan = planActif();
   img.alt = { photophore: "Parois et fond du photophore", complet: "Photophore et deux pièces de test en rouge",
-              test: "Deux doigts et deux ouvertures sur deux pièces de test" }[plan];
+              test: "Deux pièces rouges à bords crénelés complémentaires, dont une avec deux ouvertures" }[plan];
   img.src = urlSvg;
   apercu.classList.toggle("test", plan === "test");
   apercu.replaceChildren(img);
