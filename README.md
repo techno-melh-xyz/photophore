@@ -24,12 +24,23 @@ Réglez les dimensions, l’épaisseur du matériau et la compensation de décou
 Cochez **Rendre le photophore empilable** pour ajouter des pieds et des encoches complémentaires.
 Choisissez le style des doigts **Rectangulaire** ou **À ressorts** juste en dessous.
 
-Dans **Réglages avancés**, le champ **Taille des ouvertures en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,01 mm (par exemple 0,15 ou 0,18 mm).
+Dans **Réglages avancés**, le champ **Surplus d’ouverture en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,01 mm. Le schéma compare le contour initial en pointillés au contour agrandi. La valeur au centre indique le surplus par côté.
 La valeur par défaut de 0,1 mm augmente la largeur et la hauteur de 0,2 mm chacune, sans déplacer le centre ni modifier les doigts du fond. La compensation laser reste active. Saisissez 0 pour retrouver le tracé initial.
 
 Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger le SVG** pour enregistrer le plan de découpe.
 
-Le formulaire produit quatre parois pleines et un fond. Il ne propose plus d’import de motifs.
+### Tester l’assemblage
+
+Dans **Plan de découpe**, choisissez le contenu du SVG.
+
+- **Photophore seul** produit les quatre parois et le fond. C’est le choix par défaut.
+- **Photophore + test** ajoute deux petites pièces rouges à côté du fond.
+- **Test seul** permet de découper uniquement ces deux pièces dans une chute du matériau choisi.
+
+Les deux modes avec test actualisent automatiquement le tracé après chaque réglage. Les pièces utilisent le même style de doigts, la même épaisseur, la même compensation laser, le même jeu et le même surplus que le photophore. Le test se limite à la jonction du fond avec la paroi, sans les pieds d’empilage.
+
+Découpez les tracés rouges à l’échelle 1:1, puis emboîtez les deux doigts dans les deux ouvertures à angle droit. Si l’assemblage est trop serré, augmentez légèrement le surplus. S’il est trop lâche, réduisez-le.
+
 Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les rectangles de fond détectés autour des motifs.
 
 ## Profils de matériaux
@@ -66,6 +77,8 @@ Le serveur vérifie les droits à chaque enregistrement et refuse une révision 
 - Tester la lecture, création, modification et suppression ainsi que l'isolation des profils entre deux utilisateurs. Si la vérification des droits reçoit HTTP 403, contrôler l'identifiant photophore, son état actif, les rôles, le Client ID et le scope check. Si la vérification réussit mais que l'API des profils reçoit HTTP 403, contrôler le scope profiles, purger les caches et se reconnecter pour renouveler le jeton.
 
 Tests unitaires JavaScript : `node --test tests/*.test.mjs` (Node.js récent). L'installation réelle Moodle doit encore être validée.
+
+Pour vérifier les tracés de test avec le générateur intégré à `boxes.zip`, exécuter `python3 tests/test_assemblage.py` avec Python 3.12 ou ultérieur et les dépendances `affine>=3.0.1`, `shapely`, `qrcode` et `typing-extensions`.
 
 ## Mise en ligne
 

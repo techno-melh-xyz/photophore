@@ -3,6 +3,7 @@
 
 from math import isfinite
 
+from boxes.Color import Color
 from boxes.generators.abox import ABox
 
 
@@ -17,16 +18,47 @@ class Photophore(ABox):
             "--decalage_ouvertures", type=float, default=0.1,
             help="Agrandissement des ouvertures du fond en mm par côté",
         )
+        self.argparser.add_argument(
+            "--plan", choices=("photophore", "complet", "test"), default="photophore",
+            help="Photophore seul, photophore avec test ou test seul",
+        )
+        self._couleur_trous = Color.INNER_CUT
 
     def rectangularHole(self, x, y, dx, dy, r=0, center_x=True, center_y=True):
         # Sur ce modèle, seules les mortaises du fond (bords h et s) utilisent
         # rectangularHole. Boxes applique ensuite la compensation du laser.
         delta = 2 * self.decalage_ouvertures
-        super().rectangularHole(x, y, dx + delta, dy + delta, r, center_x, center_y)
+        super().rectangularHole(x, y, dx + delta, dy + delta, r, center_x, center_y,
+                                color=self._couleur_trous)
 
     def render(self):
         if not isfinite(self.decalage_ouvertures) or self.decalage_ouvertures < 0:
             raise ValueError("Le décalage des ouvertures doit être positif ou nul.")
+        if self.plan != "test":
+            self._photophore()
+        if self.plan != "photophore":
+            # Après les deux parois de droite, il reste de la place à côté du fond.
+            self._test_assemblage()
+
+    def _test_assemblage(self):
+        joint = self.edges["f"].settings
+        surplus = joint.play + 2 * self.decalage_ouvertures
+        if surplus >= joint.space or surplus >= 2 * joint.edge_width:
+            raise ValueError("Les ouvertures du test se touchent ou dépassent du bord. "
+                             "Réduisez le surplus ou le jeu, ou augmentez l’espace entre les doigts.")
+
+        # Seuil de deux doigts de calcFingers, plus 1 % du pas pour éviter
+        # qu'un arrondi en virgule flottante ne ramène le nombre à un.
+        pas = joint.finger + joint.space
+        largeur = (joint.surroundingspaces - 1) * joint.space + 2.01 * pas
+        prise = max(8.0, 3 * self.thickness)
+        self.set_source_color(Color.RED)
+        self._couleur_trous = Color.RED
+        # Même assemblage fond/paroi pour les deux modèles, sans les pieds.
+        self.rectangularWall(largeur, prise - self.thickness, "heee", move="up")
+        self.rectangularWall(largeur, prise, "feee", move="up")
+
+    def _photophore(self):
         x, y, h = self.x, self.y, self.h
         empilable = self.bottom_edge == "s"
 
