@@ -1,5 +1,6 @@
-import { moodleConfig as config } from "./moodle-config.js?v=20261218-2";
-import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing, validatePreset } from "./material-profile-core.js?v=20261218-4";
+import { moodleConfig as config } from "./moodle-config.js?v=20261219-1";
+import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing, validatePreset,
+  validatePublicPresets } from "./material-profile-core.js?v=20261219-1";
 
 const $ = id => document.getElementById(id);
 const form = $("formulaire");
@@ -20,8 +21,9 @@ else if (!clientId) $("config-moodle").open = false;
 let token = null, expires = 0, profiles = [], busy = false;
 let verified = false, profilesReady = false;
 let selectedRecord = null;
-let presets = PRESETS, canManagePresets = false;
+let presets = PRESETS, canManagePresets = false, publicEnabled = false;
 function selectedPreset() { return presets.find(p => select.value === "preset:" + p.id); }
+function audience() { return publicEnabled ? "tout le monde, même sans connexion" : "les utilisateurs connectés"; }
 
 function note(message, error = false) {
   $("profil-statut").textContent = message;
@@ -42,7 +44,6 @@ function updateControls() {
   $("profil-deconnexion").hidden = !online;
   $("profil-connexion").disabled = busy;
   $("profil-deconnexion").disabled = busy;
-  $("profil-actualiser").hidden = !online;
   $("profil-actualiser").disabled = busy;
   $("profil-creer").disabled = !online || !profilesReady || busy;
   $("profil-modifier").disabled = !online || !profilesReady || busy || !selectedRecord;
@@ -52,7 +53,7 @@ function updateControls() {
   $("depart-admin").hidden = !admin;
   $("depart-enregistrer").disabled = !admin || !profilesReady || !preset || busy;
   $("depart-aide").textContent = preset
-    ? "Ce bouton modifie « " + preset.name + " » pour tous les utilisateurs connectés."
+    ? "Ce bouton modifie « " + preset.name + " » pour " + audience() + "."
     : "Sélectionnez un matériau dans « Réglages de départ » pour le modifier.";
   select.disabled = busy;
   name.disabled = busy;
@@ -90,8 +91,11 @@ function choose() {
     applySettings(form, profile.settings);
     name.value = profile.name;
     form.dispatchEvent(new Event("profil-applique"));
-    note(preset ? "Réglages de départ appliqués. Ajustez-les après vos essais de découpe, puis enregistrez votre profil." :
-      "Profil appliqué. Cliquez sur Générer pour actualiser le SVG.");
+    if (preset) {
+      note((preset.revision ? "Réglages communs appliqués" : "Valeurs intégrées appliquées") + " pour « " + preset.name + " ».");
+    } else {
+      note("Profil appliqué. Cliquez sur Générer pour actualiser le SVG.");
+    }
   } else {
     name.value = "";
     note("Réglages manuels. Les valeurs actuelles sont conservées.");
@@ -102,6 +106,7 @@ function clearProfiles() {
   profilesReady = false;
   profiles = [];
   canManagePresets = false;
+  publicEnabled = false;
   const wasShared = selectedPreset()?.revision;
   presets = PRESETS;
   if (wasShared || select.value.startsWith("saved:")) {
@@ -204,13 +209,40 @@ async function verifyAccess() {
     throw error;
   }
 }
+// Réservé au mode visiteur. Aucune donnée OAuth et aucun cookie ne sont transmis.
+async function refreshPublic() {
+  const previous = selectedPreset();
+  let status;
+  try {
+    const response = await fetch(config.publicPresets, {
+      headers: { Accept: "application/json" }, credentials: "omit", cache: "no-store",
+      redirect: "error", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(4000)
+    });
+    if (!response.ok) throw Error();
+    presets = validatePublicPresets(await response.json());
+    status = presets.some(p => p.revision)
+      ? "Réglages de départ chargés. Sélectionnez un matériau pour les appliquer."
+      : "Aucun réglage commun enregistré. Les valeurs intégrées sont disponibles.";
+  } catch {
+    presets = PRESETS;
+    status = "Réglages communs indisponibles. Les valeurs intégrées restent disponibles.";
+  }
+  // Ne jamais écraser les ajustements manuels lors d’une actualisation.
+  if (previous && previous.revision !== selectedPreset()?.revision) {
+    renderList("");
+    status += " Vos valeurs sont conservées. Sélectionnez à nouveau le matériau.";
+  } else {
+    renderList();
+  }
+  note(status);
+}
 async function resume() {
   let saved;
   try { saved = JSON.parse(sessionStorage.getItem(sessionKey()) || "null"); } catch {}
   if (!saved || typeof saved.token !== "string" || !saved.token ||
       !Number.isFinite(saved.expires) || saved.expires <= Date.now() || saved.scope !== config.scope) {
     clearSession();
-    return;
+    return refreshPublic();
   }
   token = saved.token;
   expires = saved.expires;
@@ -307,7 +339,7 @@ async function exchange(payload) {
       busy: "Moodle est occupé. Réessayez."
     };
     throw Error(errors[code] || (response.status === 404 ?
-      "Route des profils introuvable. Installez local_appaccess 0.4.0-alpha et purgez les caches Moodle." :
+      "Route des profils introuvable. Installez local_appaccess 0.5.0-alpha et purgez les caches Moodle." :
       "Moodle : erreur HTTP " + response.status + "."));
   }
   if (!connected()) throw Error("Session expirée. Reconnectez-vous.");
@@ -333,6 +365,7 @@ async function refresh() {
   profilesReady = true;
   presets = result.presets || PRESETS;
   canManagePresets = result.canManagePresets === true;
+  publicEnabled = result.publicPresets === true;
   if (previousPreset && selectedPreset()?.revision !== previousPreset.revision) {
     renderList("");
     note("Les réglages de départ ont changé. Vos valeurs sont conservées. Sélectionnez à nouveau le matériau pour appliquer la nouvelle version.");
@@ -353,7 +386,7 @@ async function savePreset() {
   if (!connected() || !profilesReady || !canManagePresets || !preset) return;
   const settings = readSettings(form);
   if (!confirm("Remplacer les réglages de départ pour « " + preset.name +
-      " » pour tous les utilisateurs connectés ? Les profils personnels resteront inchangés.")) return;
+      " » pour " + audience() + " ? Les profils personnels resteront inchangés.")) return;
   const saved = await exchange({
     action: "save_preset", preset: preset.id, revision: preset.revision ?? 0, settings
   });
@@ -387,16 +420,20 @@ async function run(action) {
   if (busy) return;
   busy = true;
   updateControls();
-  try { await action(); } catch (error) { note(error.message || "Opération impossible.", true); }
+  const hadToken = !!token;
+  try { await action(); } catch (error) {
+    if (!token && (hadToken || action === callback)) await refreshPublic();
+    note(error.message || "Opération impossible.", true);
+  }
   finally { busy = false; updateControls(); }
 }
 select.addEventListener("change", choose);
 $("profil-connexion").addEventListener("click", () => run(login));
-$("profil-deconnexion").addEventListener("click", () => {
+$("profil-deconnexion").addEventListener("click", () => run(async () => {
   clearConnection();
-  note("Déconnecté des profils Moodle. Les réglages actuels restent utilisables.");
-});
-$("profil-actualiser").addEventListener("click", () => run(refresh));
+  await refreshPublic();
+}));
+$("profil-actualiser").addEventListener("click", () => run(token ? refresh : refreshPublic));
 $("depart-enregistrer").addEventListener("click", () => run(savePreset));
 $("profil-creer").addEventListener("click", () => run(() => save("create")));
 $("profil-modifier").addEventListener("click", () => run(() => save("update")));
@@ -416,7 +453,10 @@ renderList();
 run(callback);
 setInterval(() => {
   if (!busy && token && !validToken()) {
-    clearConnection();
-    note("Session Moodle expirée. Reconnectez-vous pour retrouver vos profils.");
+    run(async () => {
+      clearConnection();
+      await refreshPublic();
+      note("Session Moodle expirée. Reconnectez-vous pour retrouver vos profils.");
+    });
   }
 }, 1000);

@@ -189,7 +189,7 @@
         <div class="actions">
           <button type="button" class="secondaire" id="profil-connexion">Connexion Moodle</button>
           <button type="button" class="secondaire" id="profil-deconnexion" hidden>Déconnexion</button>
-          <button type="button" class="secondaire" id="profil-actualiser" title="Recharger la liste des réglages enregistrés sans modifier les valeurs en cours" hidden>Actualiser</button>
+          <button type="button" class="secondaire" id="profil-actualiser" title="Recharger la liste des réglages enregistrés sans modifier les valeurs en cours" disabled>Actualiser</button>
         </div>
         <label><span class="nom">Nom du profil à enregistrer</span>
           <input type="text" id="nom-profil" maxlength="80" placeholder="Ex. Isorel 3 mm – xTool">
@@ -204,7 +204,7 @@
           <button type="button" id="depart-enregistrer" aria-describedby="depart-aide" disabled>Enregistrer les réglages de départ</button>
           <p class="profil-aide" id="depart-aide">Sélectionnez un matériau dans « Réglages de départ » pour le modifier.</p>
         </div>
-        <p id="profil-statut" role="status" aria-live="polite">Connectez-vous à Moodle pour retrouver vos profils sur un autre ordinateur.</p>
+        <p id="profil-statut" role="status" aria-live="polite">Chargement des réglages de départ…</p>
         <details id="config-moodle">
           <summary>Configuration Moodle</summary>
           <label><span class="nom">Client ID OAuth 2 public de Photophore</span>
@@ -459,6 +459,6 @@ boutonTelecharger.addEventListener("click", () => {
 
 demarrer();
 </script>
-<script type="module" src="material-profiles.js?v=20261218-4"></script>
+<script type="module" src="material-profiles.js?v=20261219-1"></script>
 </body>
 </html>

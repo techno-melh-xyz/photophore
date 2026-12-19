@@ -50,7 +50,9 @@ Le lecteur SVG autonome (`ajouts/svgimport.py`) ignore automatiquement les recta
 
 Dans **Profil de matériau**, le groupe **Mes réglages** rassemble vos profils enregistrés. **Actualiser** recharge la liste depuis Moodle en conservant les valeurs du formulaire, sans les enregistrer.
 
-Les **Réglages de départ** comprennent Isorel 3 mm et PMMA 3 mm. Après connexion, Moodle fournit les réglages communs pour chaque matériau. Hors connexion ou en l’absence de réglages communs, les valeurs intégrées restent disponibles. Elles sont à calibrer sur votre machine.
+Les **Réglages de départ** comprennent Isorel 3 mm et PMMA 3 mm. Photophore charge les valeurs communes de Moodle dès l’ouverture, même sans connexion. Sélectionnez le matériau pour appliquer ces réglages. Si un matériau n’a pas encore été enregistré ou si Moodle est indisponible, Photophore propose ses valeurs intégrées. Vérifiez l’assemblage sur une chute avant de découper le photophore.
+
+Sans connexion, **Actualiser** relit uniquement les valeurs publiques. La requête GET vers `/local/appaccess/photophore_presets.php` ne transmet ni cookie ni jeton. L’application vérifie les paramètres reçus et ignore toute réponse comportant une liste de profils ou des droits. Une réponse invalide ou un délai dépassant quatre secondes entraîne le retour aux valeurs intégrées.
 
 1. Sélectionnez un modèle, puis ajustez l'épaisseur, la compensation, le style des doigts et les réglages avancés.
 2. Connectez-vous à Moodle, donnez un nom aux réglages et cliquez sur **Créer**.
@@ -66,14 +68,15 @@ Le Client ID public peut être mémorisé localement tant qu'il n'est pas rensei
 1. Connectez-vous avec un compte administrateur du site Moodle autorisé à accéder à Photophore.
 2. Dans **Réglages de départ**, sélectionnez **Isorel 3 mm** ou **PMMA 3 mm**.
 3. Ajustez les paramètres du matériau, puis cliquez sur **Enregistrer les réglages de départ** et confirmez. Le nom du matériau est fixe. Les dimensions du projet, le mode intérieur/extérieur et l’empilage restent indépendants.
-4. Les autres utilisateurs retrouvent les valeurs à la prochaine connexion ou après **Actualiser**. Sélectionnez de nouveau le matériau pour charger ses valeurs. Les profils personnels restent inchangés.
+4. Les autres utilisateurs retrouvent les valeurs à la prochaine ouverture, même sans connexion, ou après **Actualiser**. Sélectionnez de nouveau le matériau pour charger ses valeurs. Les profils personnels restent inchangés.
 
 Le serveur vérifie les droits à chaque enregistrement et refuse une révision obsolète. Le bouton reste masqué avec les versions du plugin antérieures à 0.4.0-alpha. Les deux portées OAuth existantes sont conservées.
 
 ### Configuration de Moodle (5.3)
 
-- Installer la mise à jour `local_appaccess` **0.4.0-alpha** (réglages de départ partagés) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
-- Créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
+- Installer la mise à jour `local_appaccess` **0.5.0-alpha** (réglages de départ publics) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
+- Si le client Photophore existe déjà, conserver sa configuration. Vérifier que l’application est active et que son URL correspond à l’adresse de GitHub Pages. Le gestionnaire affiche un lien de contrôle des réglages publics.
+- Pour une première installation, créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
 - Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.
 - Les URL OAuth et API de `moodle-config.js` sont celles utilisées par la plateforme techno-melh ; vérifier les URL réelles affichées par le plugin, notamment si le routeur utilise `r.php`.
 - Renseigner le Client ID public dans `moodle-config.js` pour tous les ordinateurs, ou saisir ce même ID dans **Configuration Moodle** de l'application sur chaque navigateur. Aucun secret client dans GitHub.

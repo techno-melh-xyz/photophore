@@ -59,6 +59,19 @@ export function validatePreset(item) {
   }
   return { ...original, revision: item.revision, settings: validateSettings(item.settings) };
 }
+function mergePresets(items) {
+  if (!Array.isArray(items) || items.length > PRESETS.length) throw Error("Réglages de départ invalides.");
+  const updates = items.map(validatePreset);
+  if (new Set(updates.map(item => item.id)).size !== updates.length) throw Error("Réglages de départ en double.");
+  return PRESETS.map(p => updates.find(item => item.id === p.id) || p);
+}
+export function validatePublicPresets(data) {
+  // La réponse publique ne doit jamais fournir de profils ni de droits.
+  if (!data || !Object.hasOwn(data, "presets") || Object.keys(data).length !== 1) {
+    throw Error("Réponse publique invalide.");
+  }
+  return mergePresets(data.presets);
+}
 export function validateListing(data) {
   if (!data || !Array.isArray(data.profiles) || data.profiles.length > 100) throw Error("Réponse Moodle invalide.");
   const ids = new Set();
@@ -74,10 +87,8 @@ export function validateListing(data) {
   const listing = { profiles, selected: data.selected };
   // Older plugins only return personal profiles. Never infer administrator rights.
   if (data.presets !== undefined) {
-    if (!Array.isArray(data.presets) || data.presets.length > PRESETS.length) throw Error("Réglages de départ invalides.");
-    const updates = data.presets.map(validatePreset);
-    if (new Set(updates.map(item => item.id)).size !== updates.length) throw Error("Réglages de départ en double.");
-    listing.presets = PRESETS.map(p => updates.find(item => item.id === p.id) || p);
+    listing.presets = mergePresets(data.presets);
+    listing.publicPresets = data.publicPresets === true;
     listing.canManagePresets = data.canManagePresets === true;
   }
   return listing;
