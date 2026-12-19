@@ -32,11 +32,33 @@ test("Une ancienne compensation personnelle ne bloque pas la liste", () => {
 
 test("Le plafond de 0,2 mm est inclusif et indépendant du surplus", () => {
   for (const burn of [0, 0.075, 0.085, 0.2]) {
-    assert.equal(validateSettings({ ...pmma.settings, burn, decalage_ouvertures: 0.25 }).burn, burn);
+    assert.equal(validateSettings({ ...pmma.settings, burn, decalage_ouvertures: 0.2 }).burn, burn);
   }
   for (const burn of [-0.001, 0.20001, 0.201, 0.75, 0.85, Infinity, NaN]) {
     assert.throws(() => validateSettings({ ...pmma.settings, burn }), /compensation laser/);
   }
+});
+
+test("Surplus de 0 à 0,20 mm inclus par centième", () => {
+  for (let i = 0; i <= 20; i++) {
+    const settings = { ...pmma.settings, decalage_ouvertures: i / 100 };
+    assert.deepEqual(validateSettings(settings), settings);
+  }
+  for (const value of [-0.01, 0.155, 0.201, 0.21, 1, NaN, Infinity]) {
+    assert.throws(() => validateSettings({ ...pmma.settings, decalage_ouvertures: value }), /Surplus/);
+  }
+});
+
+test("Anciens profils hors limite lisibles sans modifier les données enregistrées", () => {
+  const settings = { ...pmma.settings, decalage_ouvertures: 0.25 };
+  const presets = [{ ...pmma, settings }];
+  const profiles = [{ id: 1, revision: 1, name: "Essai", settings: { ...settings, burn: 0.4 } }];
+  const data = validateListing({ profiles, selected: 1, presets });
+  assert.equal(data.profiles[0].invalidSurplus, 0.25);
+  assert.equal(data.profiles[0].invalidBurn, 0.4);
+  assert.equal(data.presets[1].settings.decalage_ouvertures, 0.2);
+  assert.deepEqual(validatePublicPresets({ presets }), data.presets);
+  assert.equal(settings.decalage_ouvertures, 0.25);
 });
 
 test("Lecture publique limitée aux réglages de départ valides", () => {

@@ -1,7 +1,7 @@
 export const LIMITS = Object.freeze({
   thickness: [0.1, 100],
   burn: [0, 0.2],
-  decalage_ouvertures: [0, 20],
+  decalage_ouvertures: [0, 0.2],
   FingerJoint_finger: [0.5, 100],
   FingerJoint_space: [0.5, 100],
   FingerJoint_play: [0, 100],
@@ -28,6 +28,7 @@ export function validateSettings(settings) {
     if (!Number.isFinite(value) || value < min || value > max ||
         (field === "decalage_ouvertures" && Math.abs(value * 100 - Math.round(value * 100)) > 1e-8)) {
       if (field === "burn") throw Error("La compensation laser doit être comprise entre 0 et 0,2 mm.");
+      if (field === "decalage_ouvertures") throw Error("Surplus d’ouverture de 0 à 0,20 mm par côté, par pas de 0,01 mm.");
       throw Error("Vérifiez le réglage « " + field + " » (valeur " + min + " à " + max + ").");
     }
     clean[field] = value;
@@ -64,12 +65,17 @@ function mergePresets(items) {
   if (!Array.isArray(items) || items.length > PRESETS.length) throw Error("Réglages de départ invalides.");
   const updates = items.map(item => {
     // Compatibilité avec les deux anciennes valeurs communes avant la mise à jour Moodle.
-    const burn = item?.settings?.burn;
+    const settings = { ...item?.settings };
+    const burn = settings.burn;
     if ((item?.id === "isorel" && burn === 0.85) || (item?.id === "pmma" && burn === 0.75)) {
-      const corrected = PRESETS.find(p => p.id === item.id).settings.burn;
-      return validatePreset({ ...item, settings: { ...item.settings, burn: corrected } });
+      settings.burn = PRESETS.find(p => p.id === item.id).settings.burn;
     }
-    return validatePreset(item);
+    // Plafonner seulement à la lecture des anciens réglages communs.
+    const max = LIMITS.decalage_ouvertures[1];
+    if (Number.isFinite(settings.decalage_ouvertures) && settings.decalage_ouvertures > max) {
+      settings.decalage_ouvertures = max;
+    }
+    return validatePreset({ ...item, settings });
   });
   if (new Set(updates.map(item => item.id)).size !== updates.length) throw Error("Réglages de départ en double.");
   return PRESETS.map(p => updates.find(item => item.id === p.id) || p);
@@ -91,13 +97,17 @@ export function validateListing(data) {
     }
     ids.add(p.id);
     const profile = { id: p.id, revision: p.revision, name: validateName(p.name) };
-    // Un ancien profil personnel hors limite reste modifiable sans appliquer sa compensation.
-    if (Number.isFinite(p.settings?.burn) && p.settings.burn > LIMITS.burn[1]) {
-      profile.invalidBurn = p.settings.burn;
-      profile.settings = validateSettings({ ...p.settings, burn: 0 });
-    } else {
-      profile.settings = validateSettings(p.settings);
+    // Les anciens profils restent modifiables. Les champs à corriger seront vidés à la sélection.
+    const settings = { ...p.settings };
+    if (Number.isFinite(settings.burn) && settings.burn > LIMITS.burn[1]) {
+      profile.invalidBurn = settings.burn;
+      settings.burn = 0;
     }
+    if (Number.isFinite(settings.decalage_ouvertures) && settings.decalage_ouvertures > LIMITS.decalage_ouvertures[1]) {
+      profile.invalidSurplus = settings.decalage_ouvertures;
+      settings.decalage_ouvertures = 0;
+    }
+    profile.settings = validateSettings(settings);
     return profile;
   });
   if (data.selected !== null && !ids.has(data.selected)) throw Error("Réponse Moodle invalide.");

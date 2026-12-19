@@ -77,8 +77,8 @@
   .actions { display: flex; gap: 10px; flex-wrap: wrap; }
   #statut { color: var(--discret); font-size: .9rem; margin: 0 0 12px; min-height: 1.4em; }
   #statut.erreur, #profil-statut.erreur { color: var(--erreur); white-space: pre-wrap; }
-  #erreur-compensation { color: var(--erreur); font-size: .85rem; margin: 0 0 12px; }
-  input[name="burn"]:invalid { border-color: var(--erreur); }
+  #erreur-compensation, #erreur-surplus { color: var(--erreur); font-size: .85rem; margin: 0 0 12px; }
+  input[name="burn"]:invalid, input[name="decalage_ouvertures"]:invalid { border-color: var(--erreur); }
   .profils { border: 1px solid var(--bord); border-radius: 8px; padding: 12px; margin-bottom: 14px; }
   .profils .actions { gap: 6px; margin-bottom: 8px; }
   .profils button { font-size: .85rem; padding: 6px 10px; }
@@ -140,9 +140,10 @@
       <details>
         <summary>Réglages avancés</summary>
         <label><span class="nom">Surplus d’ouverture en bas des parois <small>(mm par côté)</small></span>
-          <input type="number" name="decalage_ouvertures" value="0.1" min="0" step="0.01" required
-                 aria-describedby="aide-ouvertures">
+          <input type="number" name="decalage_ouvertures" value="0.1" min="0" max="0.2" step="0.01" required
+                 aria-describedby="aide-ouvertures erreur-surplus">
         </label>
+        <p id="erreur-surplus" role="alert" hidden>Le surplus d’ouverture doit être compris entre 0 et 0,20 mm par côté, par pas de 0,01 mm.</p>
         <svg id="schema-ouverture" viewBox="0 0 330 108" role="img" aria-labelledby="titre-schema">
           <title id="titre-schema">Le surplus agrandit l’ouverture sur les quatre côtés, sans déplacer son centre. Schéma agrandi.</title>
           <rect x="1" y="1" width="328" height="106" rx="8" fill="var(--fond)"/>
@@ -161,7 +162,7 @@
           <text id="cote-surplus" x="90" y="59" text-anchor="middle" font-weight="600"></text>
         </svg>
         <p id="aide-ouvertures"><strong id="effet-surplus" aria-live="polite"></strong>
-          Réglage par pas de 0,01 mm. Les doigts gardent leur taille.</p>
+          Maximum de 0,20 mm par côté, par pas de 0,01 mm. Les doigts gardent leur taille.</p>
         <div class="deux">
           <label><span class="nom">Largeur des doigts <small>(× épaisseur)</small></span>
             <input type="number" name="FingerJoint_finger" value="2" min="0.5" step="any"></label>
@@ -276,9 +277,12 @@ const formulaire = document.getElementById("formulaire");
 const ouvertures = formulaire.elements.namedItem("decalage_ouvertures");
 const compensation = formulaire.elements.namedItem("burn");
 const erreurCompensation = document.getElementById("erreur-compensation");
-function verifierCompensation() {
+const erreurSurplus = document.getElementById("erreur-surplus");
+function verifierLimites() {
   erreurCompensation.hidden = compensation.validity.valid;
-  return erreurCompensation.hidden;
+  erreurSurplus.hidden = ouvertures.validity.valid;
+  if (!erreurSurplus.hidden) return erreurSurplus.textContent;
+  return erreurCompensation.hidden ? "" : erreurCompensation.textContent;
 }
 const mm = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function illustrerSurplus() {
@@ -286,7 +290,7 @@ function illustrerSurplus() {
   const valide = ouvertures.validity.valid && Number.isFinite(d);
   document.getElementById("contour-agrandi").style.display = valide && d > 0 ? "" : "none";
   document.getElementById("cote-surplus").textContent = valide ? mm.format(d) + " mm / côté" : "—";
-  document.getElementById("effet-surplus").textContent = !valide ? "Valeur à vérifier."
+  document.getElementById("effet-surplus").textContent = !valide ? ""
     : d === 0 ? "L’ouverture conserve sa taille initiale."
     : "La largeur et la hauteur augmentent chacune de " + mm.format(2 * d) + " mm.";
 }
@@ -332,7 +336,7 @@ async function demarrer() {
     await micropip.install(["affine>=3.0.1", "qrcode"]);
 
     message("Chargement du code de Boxes…");
-    const reponse = await fetch("boxes.zip?v=45806a51");
+    const reponse = await fetch("boxes.zip?v=e563e61f");
     if (!reponse.ok) throw new Error("boxes.zip introuvable (HTTP " + reponse.status + ")");
     pyodide.unpackArchive(await reponse.arrayBuffer(), "zip", { extractDir: "/home/pyodide" });
     pyodide.runPython("import sys\nif '/home/pyodide' not in sys.path: sys.path.insert(0, '/home/pyodide')");
@@ -372,10 +376,11 @@ function lancerGeneration(delai = 30) {
   if (!generer) return;
   clearTimeout(attente);
   boutonTelecharger.disabled = true;
-  if (!verifierCompensation()) {
+  const erreur = verifierLimites();
+  if (erreur) {
     boutonGenerer.disabled = true;
-    effacerPlan(erreurCompensation.textContent);
-    message(erreurCompensation.textContent, true);
+    effacerPlan(erreur);
+    message(erreur, true);
     return;
   }
   if (!formulaire.checkValidity()) {
@@ -447,9 +452,9 @@ function effacerPlan(texte) {
 
 function actualiserReglages() {
   illustrerSurplus();
-  const valide = verifierCompensation();
+  const erreur = verifierLimites();
   if (!generer) return;
-  if (!valide) return lancerGeneration();
+  if (erreur) return lancerGeneration();
   clearTimeout(attente);
   boutonGenerer.disabled = false;
   effacerPlan("Réglages modifiés. Cliquez sur « Générer ».");
@@ -464,7 +469,7 @@ formulaire.addEventListener("input", e => {
 formulaire.addEventListener("profil-applique", actualiserReglages);
 document.getElementById("bouton-reinit").addEventListener("click", () => {
   formulaire.reset();
-  verifierCompensation();
+  verifierLimites();
   illustrerSurplus();
   lancerGeneration();
 });
@@ -480,6 +485,6 @@ boutonTelecharger.addEventListener("click", () => {
 
 demarrer();
 </script>
-<script type="module" src="material-profiles.js?v=20261219-2"></script>
+<script type="module" src="material-profiles.js?v=20261219-3"></script>
 </body>
 </html>

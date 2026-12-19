@@ -22,15 +22,17 @@ GitHub Pages ne sert que des fichiers statiques : tout le calcul se fait chez le
 
 Réglez les dimensions, l’épaisseur du matériau et la compensation de découpe.
 
-La **compensation laser** est limitée à 0,2 mm inclus, avec une saisie au millième de millimètre. Les valeurs de départ sont de 0,085 mm pour l’Isorel 3 mm et de 0,075 mm pour le PMMA 3 mm. Les réglages manuels commencent à 0,1 mm. Le surplus d’ouverture est indépendant de cette limite.
+La **compensation laser** est limitée à 0,2 mm inclus, avec une saisie au millième de millimètre. Les valeurs de départ sont de 0,085 mm pour l’Isorel 3 mm et de 0,075 mm pour le PMMA 3 mm. Les réglages manuels commencent à 0,1 mm.
 
 Avant la mise à jour du plugin Moodle, Photophore corrige à la lecture les valeurs communes de 0,85 mm pour l’Isorel et de 0,75 mm pour le PMMA. Les autres paramètres sont conservés. Si un ancien profil personnel dépasse le plafond, saisissez la bonne compensation dans le champ laissé vide, puis cliquez sur **Mettre à jour**.
 
 Cochez **Rendre le photophore empilable** pour ajouter des pieds et des encoches complémentaires.
 Choisissez le style des doigts **Rectangulaire** ou **À ressorts** juste en dessous.
 
-Dans **Réglages avancés**, le champ **Surplus d’ouverture en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, par pas de 0,01 mm. Le schéma compare le contour initial en pointillés au contour agrandi. La valeur au centre indique le surplus par côté.
+Dans **Réglages avancés**, le champ **Surplus d’ouverture en bas des parois** règle le décalage extérieur de chaque côté des mortaises du fond, de 0 à **0,20 mm par côté** inclus, par pas de 0,01 mm. Au maximum, la largeur et la hauteur augmentent chacune de 0,40 mm. Le schéma compare le contour initial en pointillés au contour agrandi. La valeur au centre indique le surplus par côté.
 La valeur par défaut de 0,1 mm augmente la largeur et la hauteur de 0,2 mm chacune, sans déplacer le centre ni modifier les doigts du fond. La compensation laser reste active. Saisissez 0 pour retrouver le tracé initial.
+
+Si le surplus dépasse 0,20 mm, corrigez le champ pour réactiver la génération du SVG et l’enregistrement des profils. Un ancien profil personnel hors limite reste accessible et le champ à corriger est vidé. Les anciens réglages communs au-dessus de la limite sont plafonnés à la lecture.
 
 Cliquez sur **Générer** pour actualiser l’aperçu, puis sur **Télécharger le SVG** pour enregistrer le plan de découpe.
 
@@ -79,7 +81,7 @@ Le serveur vérifie les droits à chaque enregistrement et refuse une révision 
 
 ### Configuration de Moodle (5.3)
 
-- Installer la mise à jour `local_appaccess` **0.5.1-alpha** (limite de compensation et correction des réglages de départ) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
+- Installer la mise à jour `local_appaccess` **0.5.2-alpha** (limites de compensation et de surplus) sans désinstaller l'ancienne version, terminer la mise à niveau et purger les caches.
 - Si le client Photophore existe déjà, conserver sa configuration. Vérifier que l’application est active et que son URL correspond à l’adresse de GitHub Pages. Le gestionnaire affiche un lien de contrôle des réglages publics.
 - Pour une première installation, créer un client OAuth 2 **Public** dédié à Photophore, Authorization Code avec PKCE obligatoire, URL de retour exacte : `https://techno-melh-xyz.github.io/photophore/`. Autoriser les deux scopes `local_appaccess:check` et `local_appaccess:profiles`. Le premier vérifie le droit d'accès exactement comme Gestion de classe, le second donne accès aux profils personnels. Ne pas utiliser le client de Gestion de classe.
 - Dans le **Gestionnaire des applications externes**, ajouter l'application : nom Photophore, identifiant `photophore`, URL ci-dessus, Client ID du nouveau client, rôles ou comptes autorisés, état actif.

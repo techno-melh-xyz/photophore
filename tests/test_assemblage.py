@@ -88,9 +88,17 @@ class TestAssemblage(unittest.TestCase):
                              [p.attrib for g in complet[:5] for p in g])
             self.assertEqual(sum(p.get("stroke") == "rgb(255,0,0)" for g in complet for p in g), 4)
 
+    def test_limite_surplus(self):
+        for mode in ("photophore", "complet", "test"):
+            for value in (0, 0.16, 0.17, 0.2):
+                self.assertTrue(groupes(preparer("--plan=" + mode, f"--decalage_ouvertures={value}")))
+            for value in (-0.01, 0.201, 0.21, 3):
+                with self.assertRaisesRegex(ValueError, "surplus"):
+                    groupes(preparer("--plan=" + mode, f"--decalage_ouvertures={value}"))
+
     def test_ouvertures_jointives(self):
         with self.assertRaisesRegex(ValueError, "se touchent"):
-            groupes(preparer("--plan=test", "--decalage_ouvertures=3", "--thickness=3"))
+            groupes(preparer("--plan=test", "--decalage_ouvertures=0.2", "--thickness=0.2"))
 
 
 if __name__ == "__main__":

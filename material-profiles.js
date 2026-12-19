@@ -1,6 +1,6 @@
 import { moodleConfig as config } from "./moodle-config.js?v=20261219-1";
 import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing, validatePreset,
-  validatePublicPresets } from "./material-profile-core.js?v=20261219-2";
+  validatePublicPresets } from "./material-profile-core.js?v=20261219-3";
 
 const $ = id => document.getElementById(id);
 const form = $("formulaire");
@@ -40,7 +40,8 @@ function rememberSession() {
 }
 function updateControls() {
   const online = connected();
-  const canSave = online && profilesReady && !busy && form.elements.namedItem("burn").validity.valid;
+  const canSave = online && profilesReady && !busy && form.elements.namedItem("burn").validity.valid &&
+    form.elements.namedItem("decalage_ouvertures").validity.valid;
   $("profil-connexion").hidden = online;
   $("profil-deconnexion").hidden = !online;
   $("profil-connexion").disabled = busy;
@@ -91,9 +92,18 @@ function choose() {
   if (profile) {
     applySettings(form, profile.settings);
     if (profile.invalidBurn) form.elements.namedItem("burn").value = "";
+    if (profile.invalidSurplus) {
+      const field = form.elements.namedItem("decalage_ouvertures");
+      field.value = "";
+      field.closest("details").open = true;
+    }
     name.value = profile.name;
     form.dispatchEvent(new Event("profil-applique"));
-    if (profile.invalidBurn) {
+    if (profile.invalidSurplus) {
+      const fields = profile.invalidBurn ? "le surplus et la compensation laser" : "le surplus";
+      note("Ancien surplus de " + profile.invalidSurplus.toLocaleString("fr-FR") +
+        " mm hors limite. Corrigez " + fields + " puis cliquez sur « Mettre à jour ».", true);
+    } else if (profile.invalidBurn) {
       note("Ancienne compensation de " + profile.invalidBurn.toLocaleString("fr-FR") +
         " mm hors limite. Saisissez une valeur entre 0 et 0,2 mm puis cliquez sur « Mettre à jour ».", true);
     } else if (preset) {
@@ -344,7 +354,7 @@ async function exchange(payload) {
       busy: "Moodle est occupé. Réessayez."
     };
     throw Error(errors[code] || (response.status === 404 ?
-      "Route des profils introuvable. Installez local_appaccess 0.5.0-alpha et purgez les caches Moodle." :
+      "Route des profils introuvable. Installez local_appaccess 0.5.2-alpha et purgez les caches Moodle." :
       "Moodle : erreur HTTP " + response.status + "."));
   }
   if (!connected()) throw Error("Session expirée. Reconnectez-vous.");
@@ -434,6 +444,7 @@ async function run(action) {
 }
 select.addEventListener("change", choose);
 form.elements.namedItem("burn").addEventListener("input", updateControls);
+form.elements.namedItem("decalage_ouvertures").addEventListener("input", updateControls);
 $("profil-connexion").addEventListener("click", () => run(login));
 $("profil-deconnexion").addEventListener("click", () => run(async () => {
   clearConnection();

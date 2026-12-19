@@ -34,8 +34,8 @@ class Photophore(ABox):
     def render(self):
         if not isfinite(self.burn) or not 0 <= self.burn <= 0.2:
             raise ValueError("La compensation laser doit être comprise entre 0 et 0,2 mm.")
-        if not isfinite(self.decalage_ouvertures) or self.decalage_ouvertures < 0:
-            raise ValueError("Le décalage des ouvertures doit être positif ou nul.")
+        if not isfinite(self.decalage_ouvertures) or not 0 <= self.decalage_ouvertures <= 0.2:
+            raise ValueError("Le surplus d’ouverture doit être compris entre 0 et 0,2 mm par côté.")
         if self.plan != "test":
             self._photophore()
         if self.plan != "photophore":
