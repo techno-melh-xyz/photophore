@@ -1,6 +1,6 @@
 import { moodleConfig as config } from "./moodle-config.js?v=20261219-1";
 import { FIELDS, PRESETS, readSettings, applySettings, validateName, validateListing, validatePreset,
-  validatePublicPresets } from "./material-profile-core.js?v=20261219-1";
+  validatePublicPresets } from "./material-profile-core.js?v=20261219-2";
 
 const $ = id => document.getElementById(id);
 const form = $("formulaire");
@@ -40,18 +40,19 @@ function rememberSession() {
 }
 function updateControls() {
   const online = connected();
+  const canSave = online && profilesReady && !busy && form.elements.namedItem("burn").validity.valid;
   $("profil-connexion").hidden = online;
   $("profil-deconnexion").hidden = !online;
   $("profil-connexion").disabled = busy;
   $("profil-deconnexion").disabled = busy;
   $("profil-actualiser").disabled = busy;
-  $("profil-creer").disabled = !online || !profilesReady || busy;
-  $("profil-modifier").disabled = !online || !profilesReady || busy || !selectedRecord;
+  $("profil-creer").disabled = !canSave;
+  $("profil-modifier").disabled = !canSave || !selectedRecord;
   $("profil-supprimer").disabled = !online || !profilesReady || busy || !selectedRecord;
   const preset = selectedPreset();
   const admin = online && canManagePresets;
   $("depart-admin").hidden = !admin;
-  $("depart-enregistrer").disabled = !admin || !profilesReady || !preset || busy;
+  $("depart-enregistrer").disabled = !admin || !canSave || !preset;
   $("depart-aide").textContent = preset
     ? "Ce bouton modifie « " + preset.name + " » pour " + audience() + "."
     : "Sélectionnez un matériau dans « Réglages de départ » pour le modifier.";
@@ -89,9 +90,13 @@ function choose() {
   const profile = selectedRecord || preset;
   if (profile) {
     applySettings(form, profile.settings);
+    if (profile.invalidBurn) form.elements.namedItem("burn").value = "";
     name.value = profile.name;
     form.dispatchEvent(new Event("profil-applique"));
-    if (preset) {
+    if (profile.invalidBurn) {
+      note("Ancienne compensation de " + profile.invalidBurn.toLocaleString("fr-FR") +
+        " mm hors limite. Saisissez une valeur entre 0 et 0,2 mm puis cliquez sur « Mettre à jour ».", true);
+    } else if (preset) {
       note((preset.revision ? "Réglages communs appliqués" : "Valeurs intégrées appliquées") + " pour « " + preset.name + " ».");
     } else {
       note("Profil appliqué. Cliquez sur Générer pour actualiser le SVG.");
@@ -428,6 +433,7 @@ async function run(action) {
   finally { busy = false; updateControls(); }
 }
 select.addEventListener("change", choose);
+form.elements.namedItem("burn").addEventListener("input", updateControls);
 $("profil-connexion").addEventListener("click", () => run(login));
 $("profil-deconnexion").addEventListener("click", () => run(async () => {
   clearConnection();

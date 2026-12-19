@@ -23,6 +23,17 @@ def groupes(boite):
 
 
 class TestAssemblage(unittest.TestCase):
+    def test_compensation_laser(self):
+        for mode in ("photophore", "complet", "test"):
+            for burn in (0, 0.075, 0.085, 0.2):
+                pieces = groupes(preparer("--plan=" + mode, f"--burn={burn}"))
+                for piece in pieces:
+                    for path in piece:
+                        self.assertAlmostEqual(float(path.get("stroke-width")), max(0.05, 2 * burn))
+            for burn in (-0.001, 0.201, 0.75, 0.85):
+                with self.assertRaisesRegex(ValueError, "compensation laser"):
+                    groupes(preparer("--plan=" + mode, f"--burn={burn}"))
+
     def test_deux_doigts_et_deux_ouvertures(self):
         for style in ("rectangular", "springs"):
             for epaisseur in (2.8, 3, 5):

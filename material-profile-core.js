@@ -1,6 +1,6 @@
 export const LIMITS = Object.freeze({
   thickness: [0.1, 100],
-  burn: [0, 20],
+  burn: [0, 0.2],
   decalage_ouvertures: [0, 20],
   FingerJoint_finger: [0.5, 100],
   FingerJoint_space: [0.5, 100],
@@ -9,13 +9,13 @@ export const LIMITS = Object.freeze({
 });
 export const FIELDS = Object.freeze([...Object.keys(LIMITS), "FingerJoint_style"]);
 const base = Object.freeze({
-  thickness: 3, burn: 0.1, FingerJoint_style: "rectangular", decalage_ouvertures: 0.1,
+  thickness: 3, FingerJoint_style: "rectangular", decalage_ouvertures: 0.1,
   FingerJoint_finger: 2, FingerJoint_space: 2, FingerJoint_play: 0, spacing: 0.5
 });
-// Valeurs de départ identiques aux valeurs historiques, à calibrer sur la machine.
+// Valeurs de secours lorsque Moodle n'est pas disponible.
 export const PRESETS = Object.freeze([
-  { id: "isorel", name: "Isorel 3 mm", settings: base },
-  { id: "pmma", name: "PMMA 3 mm", settings: base }
+  { id: "isorel", name: "Isorel 3 mm", settings: Object.freeze({ ...base, burn: 0.085 }) },
+  { id: "pmma", name: "PMMA 3 mm", settings: Object.freeze({ ...base, burn: 0.075 }) }
 ]);
 export function validateSettings(settings) {
   if (!settings || typeof settings !== "object" || Object.keys(settings).length !== FIELDS.length ||
@@ -27,6 +27,7 @@ export function validateSettings(settings) {
     const value = settings[field];
     if (!Number.isFinite(value) || value < min || value > max ||
         (field === "decalage_ouvertures" && Math.abs(value * 100 - Math.round(value * 100)) > 1e-8)) {
+      if (field === "burn") throw Error("La compensation laser doit être comprise entre 0 et 0,2 mm.");
       throw Error("Vérifiez le réglage « " + field + " » (valeur " + min + " à " + max + ").");
     }
     clean[field] = value;
@@ -61,7 +62,15 @@ export function validatePreset(item) {
 }
 function mergePresets(items) {
   if (!Array.isArray(items) || items.length > PRESETS.length) throw Error("Réglages de départ invalides.");
-  const updates = items.map(validatePreset);
+  const updates = items.map(item => {
+    // Compatibilité avec les deux anciennes valeurs communes avant la mise à jour Moodle.
+    const burn = item?.settings?.burn;
+    if ((item?.id === "isorel" && burn === 0.85) || (item?.id === "pmma" && burn === 0.75)) {
+      const corrected = PRESETS.find(p => p.id === item.id).settings.burn;
+      return validatePreset({ ...item, settings: { ...item.settings, burn: corrected } });
+    }
+    return validatePreset(item);
+  });
   if (new Set(updates.map(item => item.id)).size !== updates.length) throw Error("Réglages de départ en double.");
   return PRESETS.map(p => updates.find(item => item.id === p.id) || p);
 }
@@ -81,7 +90,15 @@ export function validateListing(data) {
       throw Error("Réponse Moodle invalide.");
     }
     ids.add(p.id);
-    return { id: p.id, revision: p.revision, name: validateName(p.name), settings: validateSettings(p.settings) };
+    const profile = { id: p.id, revision: p.revision, name: validateName(p.name) };
+    // Un ancien profil personnel hors limite reste modifiable sans appliquer sa compensation.
+    if (Number.isFinite(p.settings?.burn) && p.settings.burn > LIMITS.burn[1]) {
+      profile.invalidBurn = p.settings.burn;
+      profile.settings = validateSettings({ ...p.settings, burn: 0 });
+    } else {
+      profile.settings = validateSettings(p.settings);
+    }
+    return profile;
   });
   if (data.selected !== null && !ids.has(data.selected)) throw Error("Réponse Moodle invalide.");
   const listing = { profiles, selected: data.selected };
